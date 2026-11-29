@@ -1198,3 +1198,47 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
   clean. With the real backend stopped, `/dashboard` showed the outage screen at
   1280 px and 375 px with zero overflow and no page errors, then recovered after
   restart.
+
+## Repository cleanup and RAG handoff
+
+- Added a root `README.md` for reviewers: product framing, neutral screenshots,
+  architecture diagram, portable quick start, measured story-memory summary, an
+  honest status table, repository map, test commands, privacy notes, and the
+  missing-license warning.
+- Added `Docs/README.md` as a task-oriented documentation index, and
+  `Docs/rag.md` as the canonical RAG guide: file map, pipeline, data model,
+  chunking, indexing, query path, fusion, cache, entity context, evaluation,
+  performance, tuning, known gaps, and ordered open work.
+- Rewrote `frontend/README.md` and `backend/README.md` to match the current
+  routes and command names, removed the retired Editing-workspace description,
+  and linked the source docs instead of duplicating them.
+- Added current-status banners to `Docs/retrieval.md` and
+  `Docs/phase-5-acceptance.md`; their HNSW decision is historical. Corrected the
+  evaluation test counts and linked the RAG guide from architecture.
+- Reflowed `frontend/components/story-search.tsx` for readability, extracted
+  the status text, and added `type="button"` to citation, chip, clear-filter, and
+  open-result buttons so they cannot submit the Ask form.
+- Reformatted `backend/app/eval/bench_retrieval.py` (tabs to four spaces).
+  Deliberately did **not** run a repo-wide formatter: a large share of backend
+  files differ from Ruff's formatter and a mass rewrite would bury behavioral
+  changes.
+- Added `.editorconfig` and `CONTRIBUTING.md`; expanded
+  `scripts/check_doc_links.py` to cover root Markdown plus the backend and
+  frontend READMEs.
+- Removed ignored runtime clutter from the root, backend, and frontend: logs,
+  the temporary screenshot script, `scratch/`, `Untitled.ipynb`, `codex.md`,
+  editor caches, and `sdsddfsfddfdf`. No tracked file, migration, fixture, or
+  data directory was removed.
+- Corrected an overclaim while reviewing the guide: `Ask` is vector-only today
+  (the eight nearest chunks). `build_entity_context` exists and is tested, but
+  neither hybrid search nor `Ask` calls it, and continuity still uses
+  `retrieve_evidence`. The RAG guide, retrieval notes, README, and module
+  docstring now say that plainly.
+- Verification: **263 backend tests in 323.27 s**, **65 Vitest tests**, ESLint
+  with 0 errors and the same 3 pre-existing warnings, `tsc --noEmit`,
+  `next build`, and **148 local links** all pass. No API path, response
+  shape, migration, or retrieval constant changed.
+- RAG performance is still the open human task: the 10k end-to-end p95 has not
+  been re-measured with HNSW, and the 30-minute soak p95 remains 700.7 ms. The
+  README, `Docs/rag.md`, and the status table all say so rather than describing
+  the target as met.

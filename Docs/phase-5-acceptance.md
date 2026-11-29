@@ -1,5 +1,11 @@
 # Phase 5 acceptance
 
+> **Current status:** Phase 9 added the global HNSW index that this page says was
+> not adopted. The end-to-end 10k target is still open and still needs a fresh
+> API measurement with HNSW. See [rag.md](rag.md) for the current system and
+> [scale-report.md](scale-report.md) for the HNSW numbers. Keep this page as the
+> Phase 5 record; do not read its HNSW decision as current.
+
 Phase 5 delivered retrieval v2, an evaluation harness, a chunk index, a
 find-in-story UI, and an embedding bake-off. One acceptance target remains
 open: end-to-end p95 at 10k chunks.

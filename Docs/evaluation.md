@@ -2,7 +2,8 @@
 
 This page explains what each benchmark measures, how to reproduce it, and what it
 does not prove. Numbers live next to the harness where possible; the main Phase 9
-summary is [scale-report.md](scale-report.md).
+summary is [scale-report.md](scale-report.md), and the current retrieval map is
+[rag.md](rag.md).
 
 ## Evidence map
 
@@ -126,10 +127,12 @@ uv run --project backend python scripts/check_doc_links.py
 
 ## Test and browser evidence
 
-- Backend: `uv run pytest -q` -> **260 passed in 247.17 s** at P9-7; ruff and
-  pyright clean; `pip-audit` found no known vulnerabilities.
-- Frontend: **58 vitest tests**; eslint, `tsc --noEmit`, and `next build` clean;
-  `npm audit --audit-level=high` found 0 vulnerabilities.
+- Backend: `uv run pytest -q` -> **263 passed** on the current tree; ruff and
+  pyright clean; `pip-audit` found no known vulnerabilities. (The Phase 9 record
+  was 260 passed in 247.17 s; the suite has grown since.)
+- Frontend: **65 Vitest tests**; eslint, `tsc --noEmit`, and `next build` clean;
+  `npm audit --audit-level=high` found 0 vulnerabilities. (The Phase 9 record
+  was 58 tests.)
 - Browser: Phase 7 (85 checks), Phase 8 (15), Phase 9 storage (10), and Phase 9
   canon coverage (7), all Chromium/Playwright against a production build.
   The two additional Phase 8 checks cover expired-session redirect and return.

@@ -1,5 +1,11 @@
 # Retrieval v2
 
+> **Current guide:** [rag.md](rag.md) is the canonical RAG map: pipeline, file
+> layout, evaluation, performance, tuning, and open work. This page preserves the
+> Phase 5 design notes and the measurements that justified the hybrid pipeline.
+> Some statements predate the Phase 9 HNSW index; the current numbers are in
+> [scale-report.md](scale-report.md).
+
 Retrieval answers "where did I say X?" without an LLM in the loop. It is the
 foundation for the find-in-story panel and for continuity evidence.
 
@@ -20,10 +26,13 @@ foundation for the find-in-story panel and for continuity evidence.
    variant both ranked worse on the labelled set.
 5. **Post-fusion.** Adjacent chunks from the same scene merge, the per-chapter
    cap is 3, and the caller receives at most `limit` hits (default 10).
-6. **Entity-first context.** `build_entity_context` emits accepted facts and
-   relationships for the entities in the scene before any prose, so an old fact
-   survives even when its passage is far away. The context budget is enforced
-   with `approximate_tokens`; no query is issued per scene.
+6. **Entity-first context (built, not wired).** `build_entity_context` emits
+   accepted facts and relationships for the entities in the scene before any
+   prose, so an old fact can survive even when its passage is far away. The
+   context budget is enforced with `approximate_tokens`; no query is issued per
+   scene. **Current caveat:** hybrid search and `Ask` do not call this helper,
+   and the continuity judge still uses the older `retrieve_evidence` path. See
+   [rag.md](rag.md) for the current answer path.
 7. **Cache.** An in-memory TTL/LRU keyed by story, query, filters, limit and a
    cheap index version; invalidated by new chunks or changed facts.
 

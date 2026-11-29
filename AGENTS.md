@@ -12,7 +12,8 @@ Read this first, then `Docs/build-log.md` for the chronological record.
 | Backend | `backend/` — FastAPI + SQLAlchemy 2 async + Alembic + pgvector |
 | Frontend | `frontend/` — Next 16, React 19, npm |
 | Database | Native PostgreSQL 18 on `127.0.0.1:5432`, databases `stillroom` and `stillroom_test`, password `death373` (`backend/.env`) |
-| Docs | `Docs/` (tracked; `Jupyter/`, `data/` are not) |
+| Docs | `Docs/` (tracked; `Jupyter/`, `data/` are not). Start at `Docs/README.md`. |
+| RAG guide | `Docs/rag.md` — canonical pipeline, evaluation, performance, open work |
 
 ## Commands
 
@@ -72,9 +73,10 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   API, canon notes in the continuity prompt, and a compatibility `/bible` view
   that also routes the old UI's writes to entities.
 - **Phase 5 complete** (`Docs/phase-5-acceptance.md`): sentence-aware chunks,
-  hybrid vector/lexical/name retrieval, entity-first context, an evaluation
-  harness, the embedding bake-off, and find-in-story. The end-to-end p95 target
-  at 10k chunks stays open and is documented rather than hidden.
+  hybrid vector/lexical/name retrieval, an entity-context helper, an evaluation
+  harness, the embedding bake-off, and find-in-story. The entity-context helper
+  is tested but not wired into Ask or the continuity judge. The end-to-end p95
+  target at 10k chunks stays open and is documented rather than hidden.
 - **Phase 6 complete** (`Docs/phase-6-acceptance.md`): Ollama structured output
   with no cloud key, incremental scene extraction, deterministic continuity
   rules, per-scene evidence, durable scan jobs with progress/cancel, an AI usage
@@ -192,7 +194,7 @@ make lint typecheck   # ruff + eslint, pyright + tsc
 6. **Retrieval p95 at 10k** - the Phase 5 target was measured before HNSW at
    437 ms. Search at 6,600 chunks is p95 191.2 ms when idle and 700.7 ms in the
    30-minute soak; remeasure the 10k set with HNSW before treating either number
-   as current. See `Docs/retrieval.md`.
+   as current. See `Docs/rag.md` for the pipeline and open-work checklist.
 
 ## Gotchas that cost time
 

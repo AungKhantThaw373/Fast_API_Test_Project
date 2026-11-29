@@ -4,8 +4,10 @@ The retrieval path is deliberately boring: one indexed vector scan, one
 full-text scan, one name scan, then reciprocal rank fusion. No provider call
 is needed to answer "where did I say X?", and no loop runs one query per scene.
 
-Entity context is assembled before prose so a fact established five hundred
-chapters ago survives even when its passage is nowhere near the current scene.
+Entity context helpers assemble accepted facts before prose, so a fact
+established five hundred chapters ago can survive even when its passage is
+nowhere near the current scene. They are not wired into hybrid search or
+`Ask`; `Ask` currently uses the nearest eight vectors. See `Docs/rag.md`.
 """
 
 from __future__ import annotations
