@@ -26,9 +26,9 @@ cd frontend && npm ci
 make dev-backend      # uvicorn app.app:app --reload --port 8000
 make dev-frontend     # next dev on :3000
 make worker           # durable job worker (long AI work); run exactly one
-make test             # backend pytest (257 tests)
+make test             # backend pytest (262 tests)
 make test-frontend    # vitest (61 tests)
-make qa-wiki-format   # 22 story-wiki format/section/provenance checks
+make qa-wiki-format   # 23 story-wiki format/section/provenance checks
 make qa-phase6        # 8 Playwright local-AI checks
 make qa-phase7        # 8 Playwright writing/export/accessibility suites (85 checks)
 make qa-phase8        # 15 diagnostics/account-data checks
@@ -98,7 +98,7 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   runbook/privacy/limitations docs. Release drills passed on a fresh database,
   a real scale backup, all exports, and a measured 30-minute mixed soak. The
   fixture is synthetic and the longest soak is 30 minutes, not 24 hours.
-- Backend: 257 tests pass, ruff and pyright clean, pip-audit clean.
+- Backend: 262 tests pass, ruff and pyright clean, pip-audit clean.
 - The separate draft-file library page and its upload/manage API are retired.
   Existing uploads stay in PostgreSQL and are still included in account export;
   no `/editing` page or endpoints are served.
@@ -109,10 +109,14 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   wiki from the desk, and that top-bar button is the only entry point (the old
   story-menu duplicate is gone).
 - Each story owns its wiki shape in `stories.wiki_format`: editable entry types,
-  labels, descriptions, section switches, and custom fact-backed fields. The
-  default is only a starting skeleton; removing a type or section never deletes
-  entries or facts. Unknown types fall back to the full layout, and backups,
-  extraction, custom fields, and provenance all read the same format.
+  section headlines, and fields under them. A field can hold any number of
+  values. Section labels, field labels, hints, and values are all AI-readable. The
+  default is only a starting skeleton; removing a type, section, or field never
+  deletes entries or facts. Unknown types fall back to the full layout, and
+  backups, extraction, field values, and provenance all read the same format.
+- Configured section fields are repeatable: extraction and auto-accept keep
+  differing values instead of superseding one. Unconfigured predicates keep the
+  older single-value conflict flow.
 - The full story wiki uses one dashboard-style dark rail: workspace navigation,
   story title, Format, coverage, and wiki links in a scrollable middle area, and
   the account/theme footer at the bottom. On the index, search, filters, saved
@@ -120,18 +124,22 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   navigation-only. The page is locked to the viewport, so the rail, article, and
   right panel scroll independently. Mobile keeps the compact story header and a
   collapsible filter block.
-- Entry pages read as a flat article, not stacked cards. **Customise page** shows
-  every card as a direct on/off chip, exposes **Add field**, and allows renaming
-  or removing fields. Appearances is always shown; hiding a card or removing a
-  field never deletes facts or relationships. Empty detail fields collapse until
-  needed, relationships are one mixed list with a direction arrow (no Outgoing/
-  Incoming columns), and the index is a flat separator list rather than cards.
-  A newly added field scrolls into view and flashes, and the saved format is
-  written straight into the query cache so the page updates immediately.
+- Entry pages read as a flat article, not stacked cards. **Customise page** exposes
+  each standard card as an on/off chip and lets the writer add, rename, or remove
+  sections and the fields inside them. Each value has its own Edit/Remove control,
+  and **Add value** keeps several entries in one field (ages 28 and 29). The key
+  is fixed when a field or section is created, so renaming preserves values;
+  removing a section or field hides it but never deletes facts or relationships.
+  Empty fields and sections collapse in read mode and appear when customising.
+  Appearances is always shown, relationships are one mixed list with a direction
+  arrow (no Outgoing/Incoming columns), and the index is a flat separator list
+  rather than cards. A newly added field scrolls into view and flashes, and the
+  saved format is written straight into the query cache so the page updates
+  immediately.
 - The writing desk wiki pane reads the same story format: it uses configured type
   labels, hides disabled aliases, summary, relationships, and threads sections,
-  shows filled custom fields under **Details**, and removes field predicates from
-  **Facts** so hidden fields cannot reappear there.
+  and prints every configured section heading with all active values for each
+  field. There is no separate Details or Facts card on either the page or the desk.
 - AI spend is recorded, not budget-gated. The monthly budget input, `402` guard,
   `budget_usd`/`remaining_usd` response fields, and `Story.monthly_ai_budget`
   API field are gone. The legacy DB column and backup schema remain only so old
@@ -140,7 +148,7 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   clean. Expired sessions redirect once to `/login?next=<page>` and return there
   after sign-in (5 unit tests, 2 browser checks).
 - Browser QA: 8 Phase 7 suites / 85 checks, 15 Phase 8 checks, 10 Phase 9
-  storage checks, 7 canon-coverage checks, and 22 wiki-format checks against
+  storage checks, 7 canon-coverage checks, and 23 wiki-format checks against
   the production build.
 - CI workflow is committed but has never run on GitHub. Docker is not installed
   here, so the Compose stack has not been built or run.

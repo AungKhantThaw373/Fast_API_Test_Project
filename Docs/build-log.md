@@ -1082,3 +1082,36 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
   Additional browser checks confirmed the right-hand search panel, the new-field
   scroll/highlight, and the desk pane hiding summary, aliases, relationships, and
   threads when those sections are switched off.
+
+### Grouped page sections and repeatable values
+
+- `wiki_format` entry types now order section headlines (`groups`) with fields
+  under each. A field is not limited to one value: Age can hold `28` and `29`
+  at the same time. Section and field keys are generated from their labels on
+  creation and stay fixed afterwards, so renaming a section or field keeps its
+  values attached.
+- The format schema validates 20 sections per type, 40 fields per section, and
+  80 fields per type. Group keys are unique per type and field keys are unique
+  across the whole type. Legacy flat `fields` still load and migrate into one
+  **Profile** section; old clients may keep sending the flat shape.
+- The Format dialog edits sections and nested fields instead of one flat list.
+  The page’s **Customise page** panel adds, renames, and removes sections and
+  the fields inside them. Each value has Edit and Remove; Add value keeps
+  several values under one field. Values remain ordinary `EntityFact` rows with
+  provenance, review status, and source links.
+- Entry pages and the writing desk no longer show separate **Facts** or
+  **Details** cards. Configured fields print under their section headline, and
+  the desk shows every active value for each field under the same headings.
+  Removing a section or field only changes the shape; it never deletes facts.
+- Extraction receives the section and field labels and hints, and is told that
+  a field may hold multiple values. Every configured field predicate is
+  repeatable: extraction creates no `supersedes_id`, and auto-accept no longer
+  blocks a differing value for those predicates. Unconfigured predicates keep
+  the older single-value conflict flow.
+- Verification: **262 backend tests**, **61 Vitest tests**, and **23**
+  production-build Playwright checks; Ruff, Pyright, `tsc`, lint, and `next
+  build` are clean. The browser pass adds grouped section creation, two values
+  in one field, editing a value, removing the field while keeping its facts,
+  the desk section headings, and mobile entry overflow. The full backend suite
+  passed in 303 seconds; the wiki-format suite remains the production-build
+  gate.

@@ -1437,18 +1437,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .wiki-format-key { flex: none; padding: 3px 7px; border-radius: 999px; background: var(--sr-sage); color: var(--sr-moss-deep); font-family: var(--sr-mono, ui-monospace, monospace); font-size: 10px; }
 .wiki-format-type-head input { flex: 1; min-width: 0; height: 34px; border: 0; border-bottom: 1px solid var(--sr-border-strong); background: transparent; color: var(--sr-ink); font-family: var(--sr-serif); font-size: 18px; }
 .wiki-format-description { display: grid; gap: 5px; color: var(--sr-muted); font-size: 11px; }
-.wiki-format-description input, .wiki-format-field input { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--sr-border-strong); border-radius: 6px; background: var(--sr-paper); color: var(--sr-ink); font-size: 12px; }
+.wiki-format-description input, .wiki-format-field input, .wiki-format-group-head input, .wiki-format-group-hint { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--sr-border-strong); border-radius: 6px; background: var(--sr-paper); color: var(--sr-ink); font-size: 12px; }
 .wiki-format-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 12px; margin: 0; padding: 0; border: 0; }
 .wiki-format-sections legend { margin-bottom: 7px; color: var(--sr-muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .wiki-format-sections label { display: flex; align-items: center; gap: 6px; color: var(--sr-ink); font-size: 12px; }
 .wiki-format-sections input { accent-color: var(--sr-moss); }
-.wiki-format-fields { display: grid; gap: 7px; padding-top: 11px; border-top: 1px dashed var(--sr-border); }
-.wiki-format-fields-head { display: flex; align-items: center; justify-content: space-between; color: var(--sr-ink); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
-.wiki-format-field { display: grid; grid-template-columns: minmax(0, 1fr) 122px minmax(0, 1.15fr) auto; align-items: center; gap: 6px; }
+.wiki-format-groups { display: grid; gap: 9px; padding-top: 11px; border-top: 1px dashed var(--sr-border); }
+.wiki-format-fields-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--sr-ink); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.wiki-format-fields-head > div { display: grid; gap: 2px; }
+.wiki-format-fields-head .wiki-quiet { font-size: 10.5px; letter-spacing: 0; text-transform: none; }
+.wiki-format-group { display: grid; gap: 6px; margin: 0; padding: 10px; border: 1px solid var(--sr-border); border-radius: 8px; background: var(--sr-surface); }
+.wiki-format-group-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.wiki-format-group-head input { font-weight: 650; }
+.wiki-format-group-hint { border-style: dashed !important; }
+.wiki-format-group-fields { display: grid; gap: 6px; padding-top: 7px; border-top: 1px dashed var(--sr-border); }
+.wiki-format-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; align-items: center; gap: 6px; }
 .wiki-format-field-key { font-family: var(--sr-mono, ui-monospace, monospace); font-size: 11px !important; }
 .wiki-format-add { min-height: 42px; border: 1px dashed var(--sr-border-strong); border-radius: 9px; background: transparent; color: var(--sr-moss-deep); cursor: pointer; font-size: 12px; font-weight: 600; }
 .wiki-format-add:hover { background: var(--sr-sage); }
-@media (max-width: 620px) { .wiki-format-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wiki-format-field { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .wiki-format-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wiki-format-field, .wiki-format-group-head { grid-template-columns: 1fr; } }
 .wiki-rail .wordmark { color: var(--sr-ink); }
 .wiki-rail .wordmark-icon { background: var(--sr-moss); color: var(--sr-paper); }
 .wiki-rail .book-label { color: var(--sr-moss); font-size: 10px; letter-spacing: .14em; }
@@ -1897,6 +1904,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .wiki-dossier-lines dt { color: var(--sr-muted); font-size: 10px; text-transform: capitalize; }
 .wiki-dossier-lines dd { margin: 0; color: var(--sr-ink); font-size: 10.5px; line-height: 1.45; }
 .wiki-dossier-lines dd em { margin-left: 4px; color: var(--sr-faint); font-size: 8.5px; font-style: normal; }
+.wiki-dossier-values { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.wiki-dossier-values li { padding: 0; border: 0; color: var(--sr-ink); font-size: 10.5px; line-height: 1.45; }
 .wiki-dossier-relations { padding: 0; list-style: none; }
 .wiki-dossier-relations li { display: grid; grid-template-columns: minmax(74px, 34%) 1fr auto; gap: 7px; align-items: baseline; padding: 4px 0; border-top: 1px dotted var(--sr-border); font-size: 10.5px; }
 .wiki-dossier-relations li:first-child { border-top: 0; }
@@ -2742,16 +2751,33 @@ html[data-theme="dark"] [data-sonner-toaster] [data-sonner-toast] [data-close-bu
 .fact-meta { gap: 6px 9px; color: var(--sr-muted); font-size: 11px; }
 .fact-actions { gap: 2px; }
 .fact-actions .text-button { font-size: 11.5px; }
-.wiki-field-list { border-top: 1px solid var(--sr-border); }
-.wiki-field-row { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--sr-border); scroll-margin-top: 120px; transition: background-color .25s ease; }
+.wiki-field-group { padding: 0; border: 0; border-radius: 0; background: transparent; scroll-margin-top: 120px; transition: background-color .25s ease; }
+.wiki-field-group.is-revealed { background: var(--sr-sage); }
+.wiki-field-group-head { margin-bottom: 0; padding-bottom: 7px; border-bottom: 1px solid var(--sr-border); }
+.wiki-field-group-head h2 { font-size: 20px; }
+.wiki-field-table { margin: 0; padding: 0; }
+.wiki-field-row { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); gap: 14px; padding: 9px 0; border-top: 1px solid var(--sr-border); border-radius: 0; background: transparent; scroll-margin-top: 120px; transition: background-color .25s ease; }
+.wiki-field-row:first-child { border-top: 0; }
 .wiki-field-row.is-revealed { background: var(--sr-sage); }
-.wiki-field-row:first-child { border-top: 0; padding-top: 8px; }
-.wiki-field-row dt { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; color: var(--sr-muted); font-size: 12px; font-weight: 600; }
-.wiki-field-label { display: grid; gap: 1px; min-width: 0; }
-.wiki-field-row dt small { color: var(--sr-muted); font-size: 11px; }
+.wiki-field-row dt { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; color: var(--sr-muted); font-size: 12px; font-weight: 600; }
+.wiki-field-label { display: block; min-width: 0; color: var(--sr-ink); font-weight: 650; }
 .wiki-field-tools { display: flex; flex: none; gap: 8px; flex-wrap: wrap; }
 .wiki-field-tools .text-button { padding: 0 2px; font-size: 10.5px; }
-.wiki-field-value { gap: 7px; color: var(--sr-ink); font-size: 13.5px; }
+.wiki-field-values { display: grid; gap: 2px; }
+.wiki-field-value { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; padding: 2px 0; color: var(--sr-ink); font-size: 13.5px; line-height: 1.55; }
+.wiki-field-value-text { min-width: 0; }
+.wiki-field-value .text-button { padding: 0 1px; font-size: 11.5px; }
+.wiki-field-add-value { margin-top: 3px; padding: 0; font-size: 11.5px; }
+.wiki-field-empty { padding: 8px 0 2px; }
+.wiki-field-add-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 2px 1px; }
+.wiki-field-add-group .text-button { padding: 0; }
+.wiki-field-add-group .wiki-quiet { font-size: 11.5px; }
+@media (max-width: 760px) {
+	.wiki-field-group-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+	.wiki-field-group-head .wiki-section-actions { flex-wrap: wrap; }
+	.wiki-field-row { grid-template-columns: 1fr; gap: 3px; padding: 10px 0; }
+	.wiki-field-row dt { gap: 2px; }
+}
 .relationship-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .relationship-list .relationship-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin: 0; padding: 7px 0; border: 0; border-top: 1px solid var(--sr-border); border-radius: 0; background: transparent; }
 .relationship-list .relationship-row:first-child { border-top: 0; padding-top: 2px; }

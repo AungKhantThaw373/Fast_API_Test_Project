@@ -36,7 +36,12 @@ from app.services.ai_service import structured_ai_json
 from app.services.chunking import detect_scenes
 from app.services.entities import create_entity, normalize_name
 from app.services.recaps import extractive_synopsis
-from app.services.wiki_format import relationship_allowed, resolve_wiki_format, type_keys
+from app.services.wiki_format import (
+    field_keys_by_type,
+    relationship_allowed,
+    resolve_wiki_format,
+    type_keys,
+)
 
 logger = get_logger("extract")
 
@@ -159,22 +164,46 @@ def format_prompt(format_data: dict[str, Any]) -> str:
         if description:
             line += f": {description}"
         lines.append(line)
-        fields: list[dict[str, Any]] = []
-        for field_row in item.get("fields", []):
-            if isinstance(field_row, dict) and field_row.get("key"):
-                fields.append(field_row)
-        if fields:
+        groups = item.get("groups")
+        if isinstance(groups, list):
+            for group in groups:
+                if not isinstance(group, dict):
+                    continue
+                group_fields = [
+                    field
+                    for field in group.get("fields", [])
+                    if isinstance(field, dict) and field.get("key")
+                ]
+                if not group_fields:
+                    continue
+                field_bits = []
+                for field in group_fields:
+                    bit = f"{field['key']} ({field.get('label') or field['key']})"
+                    if field.get("hint"):
+                        bit += f" — {field['hint']}"
+                    field_bits.append(bit)
+                group_label = group.get("label") or group.get("key") or "Fields"
+                lines.append(f'  section "{group_label}": ' + "; ".join(field_bits))
+        legacy_fields = item.get("fields")
+        if isinstance(legacy_fields, list):
             field_bits = []
-            for field in fields:
+            for field in legacy_fields:
+                if not isinstance(field, dict) or not field.get("key"):
+                    continue
                 bit = f"{field['key']} ({field.get('label') or field['key']})"
                 if field.get("hint"):
                     bit += f" — {field['hint']}"
                 field_bits.append(bit)
-            lines.append("  fields: " + "; ".join(field_bits))
+            if field_bits:
+                lines.append("  fields: " + "; ".join(field_bits))
         raw_sections = item.get("sections")
         sections = raw_sections if isinstance(raw_sections, dict) else {}
         if sections.get("relationships") is False:
             lines.append("  relationships: not used for this type")
+    lines.append(
+        "A field may hold more than one value. Report each value separately; do not treat a "
+        "new value as a replacement for an earlier value in the same field."
+    )
     lines.append(
         "Prefer the listed field keys for facts. Use another lower_snake_case predicate only "
         "when the scene clearly states something the fields do not cover."
@@ -262,6 +291,7 @@ async def _apply(
     format_data: dict[str, Any],
 ) -> ExtractionStats:
     stats = ExtractionStats()
+    field_keys = field_keys_by_type(format_data)
 
     for candidate in result.get("entities", []):
         if not isinstance(candidate, dict):
@@ -331,7 +361,12 @@ async def _apply(
         if (entity_id, predicate, value.casefold()) in existing:
             continue
         previous = accepted.get((entity_id, predicate))
-        conflict = previous is not None and (previous.value_text or "").strip().casefold() != value.casefold()
+        repeatable = predicate in field_keys.get(entity_types.get(entity_id, ""), set())
+        conflict = (
+            not repeatable
+            and previous is not None
+            and (previous.value_text or "").strip().casefold() != value.casefold()
+        )
         fact = EntityFact(
             entity_id=entity_id,
             predicate=predicate,

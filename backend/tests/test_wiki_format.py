@@ -1,7 +1,11 @@
 """Per-story wiki format: defaults, custom shapes, reset, and ownership."""
 
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.wiki_format import WikiFormat
 from app.services.extraction import extraction_schema, format_prompt
-from app.services.wiki_format import relationship_allowed, resolve_wiki_format
+from app.services.wiki_format import field_keys_by_type, relationship_allowed, resolve_wiki_format
 
 
 async def _story(client, title: str = "Format story") -> str:
@@ -18,7 +22,8 @@ async def test_default_format_has_character_relationships_and_place_without(user
     by_key = {item["key"]: item for item in body["types"]}
     assert by_key["character"]["sections"]["relationships"] is True
     assert by_key["location"]["sections"]["relationships"] is False
-    assert any(field["key"] == "role" for field in by_key["character"]["fields"])
+    fields = [field for group in by_key["character"]["groups"] for field in group["fields"]]
+    assert any(field["key"] == "role" for field in fields)
 
 
 async def test_custom_format_round_trips_and_can_be_reset(user_client):
@@ -38,8 +43,14 @@ async def test_custom_format_round_trips_and_can_be_reset(user_client):
                     "appearances": True,
                     "threads": False,
                 },
-                "fields": [
-                    {"key": "element", "label": "Element", "hint": "What it is made of"},
+                "groups": [
+                    {
+                        "key": "description",
+                        "label": "Description",
+                        "fields": [
+                            {"key": "element", "label": "Element", "hint": "What it is made of"},
+                        ],
+                    }
                 ],
             }
         ],
@@ -102,15 +113,85 @@ def test_format_teaches_extraction_custom_types_and_fields():
                     "label": "Technique",
                     "description": "A named move with a cost.",
                     "sections": {"relationships": False},
-                    "fields": [{"key": "element", "label": "Element", "hint": "What it is made of"}],
+                    "groups": [
+                        {
+                            "key": "description",
+                            "label": "Description",
+                            "fields": [
+                                {"key": "element", "label": "Element", "hint": "What it is made of"}
+                            ],
+                        }
+                    ],
                 }
             ],
         }
     )
     prompt = format_prompt(data)
     assert "technique (Technique)" in prompt
+    assert 'section "Description"' in prompt
     assert "element (Element)" in prompt
+    assert "may hold more than one value" in prompt
     schema = extraction_schema(["technique"])
     assert schema["properties"]["entities"]["items"]["properties"]["entity_type"]["enum"] == [
         "technique"
     ]
+    assert field_keys_by_type(data)["technique"] == {"element"}
+
+
+def test_legacy_flat_fields_become_a_profile_section():
+    data = resolve_wiki_format(
+        {
+            "version": 1,
+            "types": [
+                {
+                    "key": "character",
+                    "label": "Character",
+                    "fields": [{"key": "species", "label": "Species"}],
+                }
+            ],
+        }
+    )
+    groups = data["types"][0]["groups"]
+    assert groups[0]["key"] == "profile"
+    assert groups[0]["label"] == "Profile"
+    assert groups[0]["fields"][0]["key"] == "species"
+    assert "fields" not in data["types"][0]
+
+
+def test_duplicate_field_keys_across_sections_are_rejected():
+    with pytest.raises(ValidationError):
+        WikiFormat.model_validate(
+            {
+                "version": 1,
+                "types": [
+                    {
+                        "key": "character",
+                        "label": "Character",
+                        "groups": [
+                            {"key": "one", "label": "One", "fields": [{"key": "age", "label": "Age"}]},
+                            {"key": "two", "label": "Two", "fields": [{"key": "age", "label": "Years"}]},
+                        ],
+                    }
+                ],
+            }
+        )
+
+
+def test_legacy_fields_cannot_push_a_type_past_the_section_limit():
+    with pytest.raises(ValidationError):
+        WikiFormat.model_validate(
+            {
+                "version": 1,
+                "types": [
+                    {
+                        "key": "character",
+                        "label": "Character",
+                        "groups": [
+                            {"key": f"section_{index}", "label": f"Section {index}"}
+                            for index in range(20)
+                        ],
+                        "fields": [{"key": "species", "label": "Species"}],
+                    }
+                ],
+            }
+        )

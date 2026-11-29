@@ -8,10 +8,9 @@ import { toast } from "sonner";
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { CustomFieldsSection } from "@/components/wiki/custom-fields-section";
-import { FactDialog, EMPTY_FACT, draftFromFact, type FactDraft } from "@/components/wiki/fact-dialog";
-import { FactSection } from "@/components/wiki/fact-section";
 import { MergeDialog } from "@/components/wiki/merge-dialog";
 import { WikiFieldDialog } from "@/components/wiki/wiki-field-dialog";
+import { WikiGroupDialog } from "@/components/wiki/wiki-group-dialog";
 import { useStoryWikiFormat } from "@/components/wiki/wiki-format-context";
 import {
 	useEntities,
@@ -23,12 +22,11 @@ import {
 	useThreads,
 } from "@/components/wiki/use-wiki";
 import { capitalise, entityTypeLabel, normalizeEntityType, typeOptionsFor } from "@/components/wiki/wiki-filters";
-import { api, type EntityFact, type EntityRelationship, type WikiEntryType, type WikiFieldDefinition, type WikiSectionKey } from "@/lib/api";
+import { api, type EntityRelationship, type WikiEntryType, type WikiFieldDefinition, type WikiFieldGroup, type WikiSectionKey } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 
 const PAGE_CARDS: { key: WikiSectionKey; label: string }[] = [
 	{ key: "summary", label: "Summary" },
-	{ key: "facts", label: "Facts" },
 	{ key: "relationships", label: "Relationships" },
 	{ key: "aliases", label: "Aliases" },
 	{ key: "threads", label: "Threads" },
@@ -51,7 +49,6 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 	const [addingAlias, setAddingAlias] = useState(false);
 	const [summaryDraft, setSummaryDraft] = useState<string | null>(null);
 	const [editing, setEditing] = useState(false);
-	const [factDialog, setFactDialog] = useState<{ fact: EntityFact | null } | null>(null);
 	const [mergeOpen, setMergeOpen] = useState(false);
 	const [relType, setRelType] = useState("");
 	const [relTarget, setRelTarget] = useState("");
@@ -60,8 +57,9 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 	const [relEdit, setRelEdit] = useState<{ id: string; type: string; description: string } | null>(null);
 	const [layoutEditing, setLayoutEditing] = useState(false);
 	const [layoutSaving, setLayoutSaving] = useState(false);
-	const [fieldDialog, setFieldDialog] = useState<{ field: WikiFieldDefinition | null } | null>(null);
-	const [revealFieldKey, setRevealFieldKey] = useState<string | null>(null);
+	const [groupDialog, setGroupDialog] = useState<{ group: WikiFieldGroup | null } | null>(null);
+	const [fieldDialog, setFieldDialog] = useState<{ group: WikiFieldGroup; field: WikiFieldDefinition | null } | null>(null);
+	const [revealId, setRevealId] = useState<string | null>(null);
 
 	const linkedThreads = useMemo(() => {
 		const list = threads.data ?? [];
@@ -124,56 +122,6 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 		onSuccess: () => invalidateEntity(entityId),
 	});
 
-	const decide = useMutation({
-		mutationFn: ({ fact, accept }: { fact: EntityFact; accept: boolean }) =>
-			accept ? api.acceptFact(fact.id) : api.rejectFact(fact.id),
-		onMutate: async ({ fact, accept }) => {
-			// Decide in the cache first: a review list must feel instant.
-			const key = qk.entityFacts(entityId);
-			await queryClient.cancelQueries({ queryKey: key });
-			const previous = queryClient.getQueryData<EntityFact[]>(key);
-			queryClient.setQueryData<EntityFact[]>(key, (current) =>
-				(current ?? []).map((row) =>
-					row.id === fact.id ? { ...row, status: accept ? "accepted" : "rejected" } : row,
-				),
-			);
-			return { previous, key };
-		},
-		onError: (_error, _vars, context) => {
-			if (context?.previous) queryClient.setQueryData(context.key, context.previous);
-		},
-		onSettled: () => invalidateEntity(entityId),
-	});
-
-	const saveFact = async (draft: FactDraft) => {
-		const chapter = story.data?.chapters.find((item) => item.id === draft.chapterId);
-		const value: Record<string, unknown> =
-			draft.valueType === "number"
-				? { value_number: Number(draft.value) }
-				: draft.valueType === "date"
-					? { value_date: draft.value }
-					: { value_text: draft.value };
-		const chapterId = draft.chapterId || null;
-		const payload = {
-			predicate: draft.predicate.trim(),
-			value_type: draft.valueType,
-			chapter_id: chapterId,
-			quote: chapterId ? draft.quote.trim() || null : null,
-			line_start: chapterId && draft.lineStart ? Number(draft.lineStart) : null,
-			confidence: draft.confidence,
-			status: draft.status,
-			valid_from_chapter: draft.validFrom ? Number(draft.validFrom) : chapter?.chapter_number ?? null,
-			valid_to_chapter: draft.validTo ? Number(draft.validTo) : null,
-			...value,
-		};
-		if (factDialog?.fact) {
-			await api.updateFact(factDialog.fact.id, payload);
-		} else {
-			await api.createFact(entityId, payload);
-		}
-		await invalidateEntity(entityId);
-	};
-
 	const createRelationship = useMutation({
 		mutationFn: () =>
 			api.createRelationship(entityId, {
@@ -225,23 +173,6 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 		onError: (error) => toast.error(error instanceof Error ? error.message : "That entry could not be archived."),
 	});
 
-	async function deleteFact(fact: EntityFact) {
-		const ok = await confirm({
-			title: "Delete this fact?",
-			description: "The value and its provenance will be removed. This cannot be undone.",
-			confirmLabel: "Delete fact",
-			destructive: true,
-		});
-		if (!ok) return;
-		try {
-			await api.deleteFact(fact.id);
-			toast.success("Fact deleted.");
-			await invalidateEntity(entityId);
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "That fact could not be deleted.");
-		}
-	}
-
 	async function confirmRemoveRelationship(row: EntityRelationship) {
 		const ok = await confirm({
 			title: "Remove this relationship?",
@@ -276,8 +207,8 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 	const lastAppearance = facts.data?.[0];
 	const typeConfig = format?.types.find((item) => item.key === detail.entity_type);
 	const sectionOn = (key: WikiSectionKey) => (key === "appearances" ? true : typeConfig ? typeConfig.sections[key] : true);
-	const customFields = typeConfig?.fields ?? [];
-	const configuredPredicates = new Set(customFields.map((field) => field.key));
+	const customGroups = typeConfig?.groups ?? [];
+	const customFields = customGroups.flatMap((group) => group.fields);
 	const typeOptions = typeOptionsFor(format);
 
 	async function writeType(nextType: WikiEntryType) {
@@ -306,38 +237,97 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 		}
 	}
 
-	async function saveFieldDefinition(field: WikiFieldDefinition) {
+	async function saveGroupDefinition(group: WikiFieldGroup) {
+		if (!typeConfig) throw new Error("This entry type is not in the story format yet.");
+		const existing = groupDialog?.group;
+		if (!existing && typeConfig.groups.some((item) => item.key === group.key)) {
+			throw new Error("A section with that name already exists.");
+		}
+		const groups = existing
+			? typeConfig.groups.map((item) => (item.key === existing.key ? group : item))
+			: [...typeConfig.groups, group];
+		try {
+			await writeType({ ...typeConfig, groups });
+			setGroupDialog(null);
+			if (!existing) setRevealId(`wiki-group-${group.key}`);
+			toast.success(existing ? "Section renamed." : "Section added.");
+		} catch (cause) {
+			toast.error(cause instanceof Error ? cause.message : "That section could not be saved.");
+			throw cause;
+		}
+	}
+
+	async function removeGroupDefinition(group: WikiFieldGroup) {
+		if (!typeConfig) return;
+		const values = (factRows.data ?? []).filter((fact) =>
+			group.fields.some((field) => field.key === fact.predicate) &&
+			fact.status !== "rejected" && fact.status !== "superseded",
+		).length;
+		const ok = await confirm({
+			title: `Remove the “${group.label}” section?`,
+			description: values
+				? `The section and its fields leave the page. ${values} ${values === 1 ? "value stays" : "values stay"} saved with their sources; add a field with the same name to bring ${values === 1 ? "it" : "them"} back.`
+				: "The section and its fields leave the page. No values are deleted.",
+			confirmLabel: "Remove section",
+			destructive: true,
+		});
+		if (!ok) return;
+		try {
+			await writeType({ ...typeConfig, groups: typeConfig.groups.filter((item) => item.key !== group.key) });
+			toast.success("Section removed. Its values are kept.");
+		} catch (cause) {
+			toast.error(cause instanceof Error ? cause.message : "That section could not be removed.");
+		}
+	}
+
+	async function saveFieldDefinition(group: WikiFieldGroup, field: WikiFieldDefinition) {
 		if (!typeConfig) throw new Error("This entry type is not in the story format yet.");
 		const existing = fieldDialog?.field;
-		if (!existing && typeConfig.fields.some((item) => item.key === field.key)) {
-			throw new Error("A field with that key already exists. Edit it instead.");
+		if (!existing && customFields.some((item) => item.key === field.key)) {
+			throw new Error("A field with that name already exists. Edit it instead.");
 		}
-		const fields = existing
-			? typeConfig.fields.map((item) => (item.key === existing.key ? field : item))
-			: [...typeConfig.fields, field];
+		const groups = typeConfig.groups.map((item) => {
+			if (item.key !== group.key) return item;
+			const fields = existing
+				? item.fields.map((row) => (row.key === existing.key ? field : row))
+				: [...item.fields, field];
+			return { ...item, fields };
+		});
 		try {
-			await writeType({ ...typeConfig, fields });
+			await writeType({ ...typeConfig, groups });
 			setFieldDialog(null);
-			if (!existing) setRevealFieldKey(field.key);
-			toast.success(existing ? "Field updated." : "Field added.");
+			if (!existing) setRevealId(`wiki-field-${field.key}`);
+			toast.success(existing ? "Field renamed." : "Field added.");
 		} catch (cause) {
 			toast.error(cause instanceof Error ? cause.message : "That field could not be saved.");
 			throw cause;
 		}
 	}
 
-	async function removeFieldDefinition(field: WikiFieldDefinition) {
+	async function removeFieldDefinition(group: WikiFieldGroup, field: WikiFieldDefinition) {
 		if (!typeConfig) return;
+		const values = (factRows.data ?? []).filter((fact) =>
+			fact.predicate === field.key && fact.status !== "rejected" && fact.status !== "superseded",
+		).length;
 		const ok = await confirm({
 			title: `Remove the “${field.label}” field?`,
-			description: "This removes the field from the page, not its values. Existing values stay in Facts, with their sources, and can be added back under the same key.",
+			description: values
+				? `The field leaves the page. ${values} ${values === 1 ? "value stays" : "values stay"} saved with sources; add a field with the same name to bring ${values === 1 ? "it" : "them"} back.`
+				: "The field leaves the page. No values are deleted.",
 			confirmLabel: "Remove field",
 			destructive: true,
 		});
 		if (!ok) return;
 		try {
-			await writeType({ ...typeConfig, fields: typeConfig.fields.filter((item) => item.key !== field.key) });
-			toast.success("Field removed. Its values remain in Facts.");
+			await writeType({
+				...typeConfig,
+				groups: typeConfig.groups.map((item) =>
+					item.key === group.key
+						? { ...item, fields: item.fields.filter((row) => row.key !== field.key) }
+						: item,
+				),
+			});
+			toast.success("Field removed. Its values are kept.");
 		} catch (cause) {
 			toast.error(cause instanceof Error ? cause.message : "That field could not be removed.");
 		}
@@ -395,10 +385,10 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 			</header>
 
 			{layoutEditing && (
-				<section className="wiki-page-panel" aria-label="Page cards">
+				<section className="wiki-page-panel" aria-label="Page sections">
 					<div className="wiki-page-panel-head">
-						<strong>Page cards</strong>
-						<span>Click a card to show or hide it. Nothing is deleted.</span>
+						<strong>Page sections</strong>
+						<span>Switch standard sections on or off. Custom sections are headings with fields under them.</span>
 					</div>
 					{!typeConfig ? (
 						<p className="wiki-quiet">This entry type is not in the story format yet. Use Format in the sidebar first.</p>
@@ -420,9 +410,9 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 									);
 								})}
 								<span className="wiki-card-add is-locked">✓ Appearances · always</span>
-								<button className="wiki-card-add" onClick={() => setFieldDialog({ field: null })}>＋ Field</button>
+								<button className="wiki-card-add" onClick={() => setGroupDialog({ group: null })}>＋ Section</button>
 							</div>
-							<p className="wiki-page-panel-note">Fields live in Details. Appearances and sources always stay.</p>
+							<p className="wiki-page-panel-note">A section is a headline you name, such as Personal description. Add any fields underneath. Appearances and sources always stay.</p>
 						</>
 					)}
 				</section>
@@ -576,37 +566,22 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 			</section>
 			)}
 
-			{typeConfig && (customFields.length > 0 || layoutEditing) && (
+			{typeConfig && (customGroups.length > 0 || layoutEditing) && (
 				<CustomFieldsSection
 					storyId={storyId}
 					entityId={entityId}
-					fields={customFields}
+					groups={customGroups}
 					facts={factRows.data ?? []}
 					chapters={(story.data?.chapters ?? []).map((chapter) => ({ id: chapter.id, chapter_number: chapter.chapter_number }))}
 					onChanged={() => invalidateEntity(entityId)}
 					layoutEditing={layoutEditing}
-					revealKey={revealFieldKey}
-					onAddField={() => setFieldDialog({ field: null })}
-					onEditField={(field) => setFieldDialog({ field })}
-					onRemoveField={(field) => void removeFieldDefinition(field)}
-					onCustomise={() => setLayoutEditing(true)}
-				/>
-			)}
-
-			{sectionOn("facts") && (
-				<FactSection
-					storyId={storyId}
-					entityId={entityId}
-					onAdd={() => setFactDialog({ fact: null })}
-					onEdit={(fact) => setFactDialog({ fact })}
-					onAccept={(fact) => decide.mutate({ fact, accept: true })}
-					onReject={(fact) => decide.mutate({ fact, accept: false })}
-					onDelete={(fact) => void deleteFact(fact)}
-					busyId={decide.isPending ? decide.variables?.fact.id ?? "" : ""}
-					entityNames={nameById}
-					hidePredicates={[...configuredPredicates]}
-					onHide={layoutEditing && typeConfig ? () => void setSectionVisible("facts", false) : undefined}
-					hideDisabled={layoutSaving}
+					revealId={revealId}
+					onAddGroup={() => setGroupDialog({ group: null })}
+					onEditGroup={(group) => setGroupDialog({ group })}
+					onRemoveGroup={(group) => void removeGroupDefinition(group)}
+					onAddField={(group) => setFieldDialog({ group, field: null })}
+					onEditField={(group, field) => setFieldDialog({ group, field })}
+					onRemoveField={(group, field) => void removeFieldDefinition(group, field)}
 				/>
 			)}
 
@@ -761,26 +736,21 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 			</section>
 			)}
 
+			{groupDialog && typeConfig && (
+				<WikiGroupDialog
+					group={groupDialog.group ?? undefined}
+					existingKeys={customGroups.map((group) => group.key)}
+					onSave={saveGroupDefinition}
+					onClose={() => setGroupDialog(null)}
+				/>
+			)}
 			{fieldDialog && typeConfig && (
 				<WikiFieldDialog
 					field={fieldDialog.field ?? undefined}
+					groupLabel={fieldDialog.group.label}
 					existingKeys={customFields.map((field) => field.key)}
-					onSave={saveFieldDefinition}
+					onSave={(field) => saveFieldDefinition(fieldDialog.group, field)}
 					onClose={() => setFieldDialog(null)}
-				/>
-			)}
-			{factDialog && (
-				<FactDialog
-					story={story.data}
-					entityName={detail.name}
-					suggestions={[...new Set([...customFields.map((field) => field.key), ...(factRows.data ?? []).map((fact) => fact.predicate)])]}
-					initial={
-						factDialog.fact
-							? draftFromFact(factDialog.fact)
-							: { ...EMPTY_FACT, chapterId: story.data?.chapters[0]?.id ?? "" }
-					}
-					onClose={() => setFactDialog(null)}
-					onSave={saveFact}
 				/>
 			)}
 			{mergeOpen && (

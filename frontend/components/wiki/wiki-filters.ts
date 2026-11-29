@@ -35,7 +35,8 @@ export function typeOptionsFor(format?: WikiFormat | null): EntityType[] {
 }
 
 export function fieldsForType(format: WikiFormat | null | undefined, value: string) {
-	return format?.types.find((item) => item.key === value)?.fields ?? [];
+	const type = format?.types.find((item) => item.key === value);
+	return type?.groups.flatMap((group) => group.fields) ?? [];
 }
 
 /** The API stores a short lowercase slug; spaces and punctuation become underscores. */

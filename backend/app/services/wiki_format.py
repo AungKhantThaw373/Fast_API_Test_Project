@@ -40,12 +40,24 @@ _DEFAULT: dict[str, Any] = {
             "label": "Character",
             "description": "People, spirits, or narrators with agency.",
             "sections": _sections(),
-            "fields": [
-                {"key": "role", "label": "Role", "hint": "What they do in the story"},
-                {"key": "age", "label": "Age", "hint": "Age or apparent age"},
-                {"key": "affiliation", "label": "Affiliation", "hint": "Group, house, or loyalty"},
-                {"key": "goal", "label": "Goal", "hint": "What they are trying to get"},
-                {"key": "secret", "label": "Secret", "hint": "What they hide"},
+            "groups": [
+                {
+                    "key": "personal_description",
+                    "label": "Personal description",
+                    "fields": [
+                        {"key": "role", "label": "Role", "hint": "What they do in the story"},
+                        {"key": "age", "label": "Age", "hint": "Age or apparent age"},
+                        {"key": "affiliation", "label": "Affiliation", "hint": "Group, house, or loyalty"},
+                    ],
+                },
+                {
+                    "key": "story",
+                    "label": "Story",
+                    "fields": [
+                        {"key": "goal", "label": "Goal", "hint": "What they are trying to get"},
+                        {"key": "secret", "label": "Secret", "hint": "What they hide"},
+                    ],
+                },
             ],
         },
         {
@@ -53,10 +65,16 @@ _DEFAULT: dict[str, Any] = {
             "label": "Place",
             "description": "A location, realm, or room that can hold a scene.",
             "sections": _sections("relationships"),
-            "fields": [
-                {"key": "region", "label": "Region", "hint": "Where it sits in the world"},
-                {"key": "population", "label": "Population", "hint": "Size or people"},
-                {"key": "atmosphere", "label": "Atmosphere", "hint": "What it feels like"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "region", "label": "Region", "hint": "Where it sits in the world"},
+                        {"key": "population", "label": "Population", "hint": "Size or people"},
+                        {"key": "atmosphere", "label": "Atmosphere", "hint": "What it feels like"},
+                    ],
+                },
             ],
         },
         {
@@ -64,10 +82,16 @@ _DEFAULT: dict[str, Any] = {
             "label": "Item",
             "description": "An object that matters to the plot.",
             "sections": _sections("relationships"),
-            "fields": [
-                {"key": "owner", "label": "Owner", "hint": "Who holds it now"},
-                {"key": "origin", "label": "Origin", "hint": "Where it came from"},
-                {"key": "ability", "label": "Ability", "hint": "What it does"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "owner", "label": "Owner", "hint": "Who holds it now"},
+                        {"key": "origin", "label": "Origin", "hint": "Where it came from"},
+                        {"key": "ability", "label": "Ability", "hint": "What it does"},
+                    ],
+                },
             ],
         },
         {
@@ -75,10 +99,16 @@ _DEFAULT: dict[str, Any] = {
             "label": "Group",
             "description": "A faction, family, order, or institution.",
             "sections": _sections("relationships"),
-            "fields": [
-                {"key": "purpose", "label": "Purpose", "hint": "What it exists to do"},
-                {"key": "headquarters", "label": "Headquarters", "hint": "Where it is based"},
-                {"key": "membership", "label": "Membership", "hint": "Who belongs"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "purpose", "label": "Purpose", "hint": "What it exists to do"},
+                        {"key": "headquarters", "label": "Headquarters", "hint": "Where it is based"},
+                        {"key": "membership", "label": "Membership", "hint": "Who belongs"},
+                    ],
+                },
             ],
         },
         {
@@ -86,9 +116,15 @@ _DEFAULT: dict[str, Any] = {
             "label": "Concept",
             "description": "An idea, title, event, or piece of history.",
             "sections": _sections("relationships", "aliases"),
-            "fields": [
-                {"key": "domain", "label": "Domain", "hint": "Where it applies"},
-                {"key": "meaning", "label": "Meaning", "hint": "What it means in this story"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "domain", "label": "Domain", "hint": "Where it applies"},
+                        {"key": "meaning", "label": "Meaning", "hint": "What it means in this story"},
+                    ],
+                },
             ],
         },
         {
@@ -96,9 +132,15 @@ _DEFAULT: dict[str, Any] = {
             "label": "World rule",
             "description": "A law of the world that constrains the story.",
             "sections": _sections("relationships", "aliases"),
-            "fields": [
-                {"key": "scope", "label": "Scope", "hint": "Who or what it governs"},
-                {"key": "consequence", "label": "Consequence", "hint": "What happens when it breaks"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "scope", "label": "Scope", "hint": "Who or what it governs"},
+                        {"key": "consequence", "label": "Consequence", "hint": "What happens when it breaks"},
+                    ],
+                },
             ],
         },
         {
@@ -106,10 +148,16 @@ _DEFAULT: dict[str, Any] = {
             "label": "Power system",
             "description": "A system of magic, technology, or ability.",
             "sections": _sections("relationships"),
-            "fields": [
-                {"key": "source", "label": "Source", "hint": "Where the power comes from"},
-                {"key": "cost", "label": "Cost", "hint": "What using it takes"},
-                {"key": "limit", "label": "Limit", "hint": "What it cannot do"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "source", "label": "Source", "hint": "Where the power comes from"},
+                        {"key": "cost", "label": "Cost", "hint": "What using it takes"},
+                        {"key": "limit", "label": "Limit", "hint": "What it cannot do"},
+                    ],
+                },
             ],
         },
         {
@@ -117,9 +165,15 @@ _DEFAULT: dict[str, Any] = {
             "label": "Creature",
             "description": "A non-human being or species.",
             "sections": _sections("relationships"),
-            "fields": [
-                {"key": "habitat", "label": "Habitat", "hint": "Where it lives"},
-                {"key": "danger", "label": "Danger", "hint": "How it threatens the story"},
+            "groups": [
+                {
+                    "key": "description",
+                    "label": "Description",
+                    "fields": [
+                        {"key": "habitat", "label": "Habitat", "hint": "Where it lives"},
+                        {"key": "danger", "label": "Danger", "hint": "How it threatens the story"},
+                    ],
+                },
             ],
         },
         {
@@ -127,7 +181,7 @@ _DEFAULT: dict[str, Any] = {
             "label": "Other",
             "description": "Anything the story needs that is not above.",
             "sections": _sections("relationships", "aliases"),
-            "fields": [],
+            "groups": [],
         },
     ],
 }
@@ -162,6 +216,34 @@ def type_map(format_data: dict[str, Any]) -> dict[str, dict[str, Any]]:
         for item in format_data.get("types", [])
         if isinstance(item, dict) and item.get("key")
     }
+
+
+def field_keys_by_type(format_data: dict[str, Any]) -> dict[str, set[str]]:
+    """Return every writable predicate for each entry type.
+
+    Group fields are the writer's page structure, but values still live in
+    `entity_facts` under the field key. Extraction and auto-accept use this
+    map so those fields are treated as repeatable instead of single-value
+    canon claims.
+    """
+    result: dict[str, set[str]] = {}
+    for key, item in type_map(format_data).items():
+        keys: set[str] = set()
+        groups = item.get("groups")
+        if isinstance(groups, list):
+            for group in groups:
+                if not isinstance(group, dict):
+                    continue
+                for field in group.get("fields", []):
+                    if isinstance(field, dict) and field.get("key"):
+                        keys.add(str(field["key"]))
+        legacy = item.get("fields")
+        if isinstance(legacy, list):
+            for field in legacy:
+                if isinstance(field, dict) and field.get("key"):
+                    keys.add(str(field["key"]))
+        result[key] = keys
+    return result
 
 
 def relationship_allowed(format_data: dict[str, Any], entity_type: str) -> bool:

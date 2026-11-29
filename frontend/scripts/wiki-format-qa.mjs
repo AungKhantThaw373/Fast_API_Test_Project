@@ -81,14 +81,19 @@ async function main() {
 
 		await page.getByRole("button", { name: "+ Add an entry type" }).click();
 		const typeCard = page.locator(".wiki-format-type").last();
-		await typeCard.getByLabel(/Name for entry type/).fill("Technique");
+		await typeCard.getByLabel(/Name for entry type/).fill("");
+		await typeCard.getByLabel(/Name for entry type/).pressSequentially("Technique");
 		await typeCard.locator("label.wiki-format-description input").fill("A named move with a cost.");
 		assert((await typeCard.locator(".wiki-format-key").innerText()) === "technique", "new type key follows its name");
 		await typeCard.getByRole("checkbox", { name: "Relationships" }).uncheck();
 		await typeCard.getByRole("checkbox", { name: "Aliases" }).uncheck();
-		await typeCard.getByRole("button", { name: "Add field" }).click();
-		await typeCard.getByLabel("Field 1 label").fill("Element");
-		assert((await typeCard.getByLabel("Field 1 stored key").inputValue()) === "element", "new field key follows its label");
+		await typeCard.getByRole("button", { name: "Add section" }).click();
+		const groupCard = typeCard.locator(".wiki-format-group").last();
+		await groupCard.getByLabel("Section 1 name").fill("");
+		await groupCard.getByLabel("Section 1 name").pressSequentially("Description");
+		await groupCard.getByRole("button", { name: "Add field" }).click();
+		await groupCard.getByLabel("Field 1 in section 1 label").fill("");
+		await groupCard.getByLabel("Field 1 in section 1 label").pressSequentially("Element");
 		await page.getByRole("button", { name: "Save format" }).click();
 		await page.locator(".wiki-format-dialog").waitFor({ state: "detached" });
 		console.log("PASS save a custom type, sections, and field");
@@ -105,22 +110,29 @@ async function main() {
 		assert((await page.locator('section[aria-labelledby="aliases-heading"]').count()) === 0, "disabled aliases section is hidden");
 		assert((await page.locator('section[aria-labelledby="relationships-heading"]').count()) === 0, "disabled relationships section is hidden");
 
-		const fields = page.locator(".wiki-fields-section");
-		assert(await fields.isVisible(), "entry shows its configured field");
-		await fields.getByRole("button", { name: "Add detail" }).click();
-		await fields.getByRole("button", { name: "Add", exact: true }).click();
-		await fields.getByLabel("Element", { exact: true }).fill("fire");
-		await fields.getByRole("button", { name: "Save", exact: true }).click();
-		await fields.getByText("fire", { exact: true }).waitFor();
-		assert((await fields.locator(".provenance-chip").innerText()).includes("No source"), "manual field carries a no-source provenance chip");
-		const facts = page.locator('section[aria-labelledby="facts-heading"]');
-		assert((await facts.getByText("Element", { exact: true }).count()) === 0, "configured field is not duplicated in Facts");
+		await page.getByRole("button", { name: "Customise page" }).click();
+		const group = page.locator(".wiki-field-group").filter({ has: page.getByRole("heading", { name: "Description" }) });
+		assert(await group.isVisible(), "entry shows the configured section heading");
+		const field = page.locator("#wiki-field-element");
+		assert(await field.isVisible(), "entry shows the configured field under its section");
+		await field.getByRole("button", { name: "Add", exact: true }).click();
+		await field.getByLabel("Element", { exact: true }).fill("fire");
+		await field.getByRole("button", { name: "Save", exact: true }).click();
+		await field.getByText("fire", { exact: true }).waitFor();
+		assert((await field.locator(".provenance-chip").first().innerText()).includes("No source"), "manual field carries a no-source provenance chip");
 
-		await fields.getByRole("button", { name: "Edit", exact: true }).click();
-		await fields.getByLabel("Element", { exact: true }).fill("ash");
-		await fields.getByRole("button", { name: "Save", exact: true }).click();
-		await fields.getByText("ash", { exact: true }).waitFor();
-		console.log("PASS edit a manual field without a chapter");
+		await field.getByRole("button", { name: "Add value" }).click();
+		await field.getByLabel("Element", { exact: true }).fill("ash");
+		await field.getByRole("button", { name: "Save", exact: true }).click();
+		await field.getByText("ash", { exact: true }).waitFor();
+		assert((await field.locator(".wiki-field-value").count()) === 2, "a field keeps every value the writer adds");
+
+		await field.getByRole("button", { name: "Edit", exact: true }).first().click();
+		await field.getByLabel("Element", { exact: true }).fill("smoke");
+		await field.getByRole("button", { name: "Save", exact: true }).click();
+		await field.getByText("smoke", { exact: true }).waitFor();
+		assert((await page.locator('section[aria-labelledby="facts-heading"]').count()) === 0, "values live in their section, not a separate Facts card");
+		console.log("PASS add, edit, and keep multiple values without a chapter");
 
 		await page.getByRole("button", { name: "Format", exact: true }).click();
 		await page.getByRole("button", { name: "Restore default" }).click();
@@ -128,10 +140,13 @@ async function main() {
 		await alert.getByRole("button", { name: "Restore default" }).click();
 		await page.getByText("Default wiki format restored.", { exact: true }).waitFor();
 		await page.getByRole("button", { name: "Cancel" }).click();
-		await page.locator(".wiki-fields-section").waitFor({ state: "detached" });
+		await page.locator(".wiki-field-group").waitFor({ state: "detached" });
 		assert(await page.locator('section[aria-labelledby="aliases-heading"]').isVisible(), "unknown type falls back to full sections");
-		assert(await facts.getByText("Element", { exact: true }).isVisible(), "field fact survives removing the field definition");
-		console.log("PASS reset restores the default without deleting entries or facts");
+		const entityId = page.url().split("/").pop();
+		const savedFacts = await api(`/entities/${entityId}/facts`, { headers });
+		const values = savedFacts.facts.filter((fact) => fact.predicate === "element").map((fact) => fact.value_text);
+		assert(values.includes("ash") && values.includes("smoke"), "field values survive removing the field definition");
+		console.log("PASS reset restores the default without deleting entries or values");
 
 		await page.goto(`${WEB}/stories/${story.id}`);
 		await page.locator(".studio-wiki-link").waitFor();

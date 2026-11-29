@@ -450,12 +450,19 @@ export interface WikiFieldDefinition {
 	hint: string;
 }
 
+export interface WikiFieldGroup {
+	key: string;
+	label: string;
+	hint: string;
+	fields: WikiFieldDefinition[];
+}
+
 export interface WikiEntryType {
 	key: string;
 	label: string;
 	description: string;
 	sections: WikiSectionFlags;
-	fields: WikiFieldDefinition[];
+	groups: WikiFieldGroup[];
 }
 
 export interface WikiFormat {

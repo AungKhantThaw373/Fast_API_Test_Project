@@ -9,7 +9,6 @@ import {
 	type EntityFact,
 	type EntityRelationship,
 	type WikiEntity,
-	type WikiFieldDefinition,
 	type WikiSectionKey,
 	type WikiThread,
 } from "@/lib/api";
@@ -48,14 +47,14 @@ function uniqueChapters(appearances: EntityAppearance[]) {
 	return [...chapters.values()].sort((a, b) => a.chapter_number - b.chapter_number);
 }
 
-function latestFact(facts: EntityFact[], field: WikiFieldDefinition): EntityFact | undefined {
+function factsFor(facts: EntityFact[], key: string): EntityFact[] {
 	return facts
-		.filter((fact) => fact.predicate === field.key && fact.status !== "rejected" && fact.status !== "superseded")
+		.filter((fact) => fact.predicate === key && fact.status !== "rejected" && fact.status !== "superseded")
 		.sort((a, b) => {
 			if (a.status === "accepted" && b.status !== "accepted") return -1;
 			if (b.status === "accepted" && a.status !== "accepted") return 1;
-			return b.created_at.localeCompare(a.created_at);
-		})[0];
+			return a.created_at.localeCompare(b.created_at);
+		});
 }
 
 function factValue(fact: EntityFact, names: Map<string, string>): string {
@@ -117,15 +116,14 @@ export function StoryWikiPeek({
 	const selectedMeta = TYPE_META[selected?.entity_type ?? "other"] ?? TYPE_META.other;
 	const meta = selectedType ? { ...selectedMeta, label: selectedType.label } : selectedMeta;
 	const sectionOn = (key: WikiSectionKey) => (selectedType ? selectedType.sections[key] : true);
-	const fields = selectedType?.fields ?? [];
-	const fieldKeys = new Set(fields.map((field) => field.key));
-	const fieldValues = fields
-		.map((field) => ({ field, fact: detail ? latestFact(detail.facts, field) : undefined }))
-		.filter((entry): entry is { field: WikiFieldDefinition; fact: EntityFact } => Boolean(entry.fact));
-	const selectedFacts = (detail?.facts ?? [])
-		.filter((fact) => !fieldKeys.has(fact.predicate))
-		.slice()
-		.sort((a, b) => a.predicate.localeCompare(b.predicate));
+	const groups = (selectedType?.groups ?? [])
+		.map((group) => ({
+			group,
+			rows: group.fields
+				.map((field) => ({ field, values: detail ? factsFor(detail.facts, field.key) : [] }))
+				.filter((row) => row.values.length > 0),
+		}))
+		.filter((entry) => entry.rows.length > 0);
 	const chapters = detail ? uniqueChapters(detail.appearances) : [];
 	const relations = detail ? [
 		...detail.outgoing.map((relation) => ({ id: relation.id, type: relation.relationship_type, target: names.get(relation.to_entity_id) ?? "Unknown entry", since: relation.since_chapter, direction: "→" })),
@@ -166,35 +164,28 @@ export function StoryWikiPeek({
 
 					{detail && (
 						<>
-							{sectionOn("facts") && (
-								<section className="wiki-dossier-section">
-									<h3>Facts</h3>
-									{selectedFacts.length ? (
-										<dl className="wiki-dossier-lines">
-											{selectedFacts.map((fact) => (
-												<div key={fact.id}>
-													<dt>{fact.predicate.replaceAll("_", " ")}</dt>
-													<dd>{factValue(fact, names)}{fact.status === "proposed" && <em> proposed</em>}</dd>
-												</div>
-											))}
-										</dl>
-									) : <p className="wiki-dossier-note">No facts recorded yet.</p>}
-								</section>
-							)}
-
-							{fieldValues.length > 0 && (
-								<section className="wiki-dossier-section">
-									<h3>Details</h3>
+							{groups.map(({ group, rows }) => (
+								<section className="wiki-dossier-section" key={group.key}>
+									<h3>{group.label}</h3>
 									<dl className="wiki-dossier-lines">
-										{fieldValues.map(({ field, fact }) => (
+										{rows.map(({ field, values }) => (
 											<div key={field.key}>
 												<dt>{field.label}</dt>
-												<dd>{factValue(fact, names)}{fact.status === "proposed" && <em> proposed</em>}</dd>
+												<dd>
+													<ul className="wiki-dossier-values">
+														{values.map((fact) => (
+															<li key={fact.id}>
+																{factValue(fact, names)}
+																{fact.status === "proposed" && <em> proposed</em>}
+															</li>
+														))}
+													</ul>
+												</dd>
 											</div>
 										))}
 									</dl>
 								</section>
-							)}
+							))}
 
 							{sectionOn("relationships") && (
 								<section className="wiki-dossier-section">

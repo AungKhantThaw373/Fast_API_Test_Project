@@ -71,7 +71,9 @@ describe('wiki filter URL state', () => {
 					label: 'Cursed technique',
 					description: '',
 					sections: { summary: true, facts: true, relationships: false, aliases: false, appearances: true, threads: false },
-					fields: [{ key: 'element', label: 'Element', hint: '' }],
+					groups: [
+						{ key: 'personal', label: 'Personal', hint: '', fields: [{ key: 'element', label: 'Element', hint: '' }] },
+					],
 				},
 			],
 		};

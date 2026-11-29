@@ -11,7 +11,6 @@ import { qk } from "@/lib/query-keys";
 
 const SECTION_LABELS: { key: WikiSectionKey; label: string; hint: string }[] = [
 	{ key: "summary", label: "Summary", hint: "The short opening description" },
-	{ key: "facts", label: "Facts", hint: "Every sourced fact and detail" },
 	{ key: "relationships", label: "Relationships", hint: "Who knows, loves, or opposes whom" },
 	{ key: "aliases", label: "Aliases", hint: "Other names and titles" },
 	{ key: "appearances", label: "Appearances", hint: "Chapters where the entry is seen" },
@@ -27,10 +26,10 @@ const ALL_SECTIONS = {
 	threads: true,
 };
 
-function slugKey(value: string): string {
+function slugKey(value: string, fallback = "field"): string {
 	const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32);
-	if (!slug) return "field";
-	return /^[a-z]/.test(slug) ? slug : `type_${slug}`.slice(0, 32);
+	if (!slug) return fallback;
+	return /^[a-z]/.test(slug) ? slug : `${fallback}_${slug}`.slice(0, 32);
 }
 
 function uniqueKey(base: string, used: string[]): string {
@@ -71,7 +70,7 @@ export function WikiFormatDialog({
 	function renameType(index: number, label: string) {
 		const type = draft.types[index];
 		const patch: Partial<WikiEntryType> = { label };
-		if (type && type.key.startsWith("new_")) {
+		if (type && !format.types.some((item) => item.key === type.key)) {
 			patch.key = uniqueKey(slugKey(label), draft.types.map((item) => item.key));
 		}
 		updateType(index, patch);
@@ -87,7 +86,7 @@ export function WikiFormatDialog({
 		const key = uniqueKey("new_type", draft.types.map((item) => item.key));
 		setDraft((current) => ({
 			...current,
-			types: [...current.types, { key, label: "New type", description: "", sections: { ...ALL_SECTIONS }, fields: [] }],
+			types: [...current.types, { key, label: "New type", description: "", sections: { ...ALL_SECTIONS }, groups: [] }],
 		}));
 	}
 
@@ -103,31 +102,84 @@ export function WikiFormatDialog({
 		if (ok) setDraft((current) => ({ ...current, types: current.types.filter((_, itemIndex) => itemIndex !== index) }));
 	}
 
-	function updateField(typeIndex: number, fieldIndex: number, patch: { label?: string; key?: string; hint?: string }) {
+	function fieldKeys(type: WikiEntryType): string[] {
+		return type.groups.flatMap((group) => group.fields.map((field) => field.key));
+	}
+
+	function updateGroup(typeIndex: number, groupIndex: number, patch: { label?: string; key?: string; hint?: string }) {
 		const type = draft.types[typeIndex];
 		if (!type) return;
-		const fields = type.fields.map((field, index) => {
-			if (index !== fieldIndex) return field;
-			const next = { ...field, ...patch };
-			if (patch.label !== undefined && (field.key === "field" || field.key.startsWith("field_"))) {
-				next.key = uniqueKey(slugKey(patch.label), type.fields.map((item) => item.key));
+		const groups = type.groups.map((group, index) => {
+			if (index !== groupIndex) return group;
+			const next = { ...group, ...patch };
+			const original = format.types.find((item) => item.key === type.key);
+			const isNew = !original?.groups.some((item) => item.key === group.key);
+			if (patch.label !== undefined && isNew) {
+				next.key = uniqueKey(
+					slugKey(patch.label, "section"),
+					type.groups.filter((_, itemIndex) => itemIndex !== groupIndex).map((item) => item.key),
+				);
 			}
 			return next;
 		});
-		updateType(typeIndex, { fields });
+		updateType(typeIndex, { groups });
 	}
 
-	function addField(typeIndex: number) {
+	function addGroup(typeIndex: number) {
 		const type = draft.types[typeIndex];
-		if (!type || type.fields.length >= 40) return;
-		const key = uniqueKey("field", type.fields.map((item) => item.key));
-		updateType(typeIndex, { fields: [...type.fields, { key, label: "New field", hint: "" }] });
+		if (!type || type.groups.length >= 20) return;
+		const key = uniqueKey("section", type.groups.map((item) => item.key));
+		updateType(typeIndex, { groups: [...type.groups, { key, label: "New section", hint: "", fields: [] }] });
 	}
 
-	function removeField(typeIndex: number, fieldIndex: number) {
+	function removeGroup(typeIndex: number, groupIndex: number) {
 		const type = draft.types[typeIndex];
 		if (!type) return;
-		updateType(typeIndex, { fields: type.fields.filter((_, index) => index !== fieldIndex) });
+		updateType(typeIndex, { groups: type.groups.filter((_, index) => index !== groupIndex) });
+	}
+
+	function updateField(typeIndex: number, groupIndex: number, fieldIndex: number, patch: { label?: string; key?: string; hint?: string }) {
+		const type = draft.types[typeIndex];
+		if (!type) return;
+		const groups = type.groups.map((group, index) => {
+			if (index !== groupIndex) return group;
+			const fields = group.fields.map((field, itemIndex) => {
+				if (itemIndex !== fieldIndex) return field;
+				const next = { ...field, ...patch };
+				const original = format.types.find((item) => item.key === type.key);
+				const isNew = !original?.groups.some((item) => item.fields.some((entry) => entry.key === field.key));
+				if (patch.label !== undefined && isNew) {
+					const used = fieldKeys(type).filter((key) => key !== field.key);
+					next.key = uniqueKey(slugKey(patch.label), used);
+				}
+				return next;
+			});
+			return { ...group, fields };
+		});
+		updateType(typeIndex, { groups });
+	}
+
+	function addField(typeIndex: number, groupIndex: number) {
+		const type = draft.types[typeIndex];
+		const group = type?.groups[groupIndex];
+		if (!type || !group || group.fields.length >= 40 || fieldKeys(type).length >= 80) return;
+		const key = uniqueKey("field", fieldKeys(type));
+		updateType(typeIndex, {
+			groups: type.groups.map((item, index) =>
+				index === groupIndex ? { ...item, fields: [...item.fields, { key, label: "New field", hint: "" }] } : item,
+			),
+		});
+	}
+
+	function removeField(typeIndex: number, groupIndex: number, fieldIndex: number) {
+		const type = draft.types[typeIndex];
+		const group = type?.groups[groupIndex];
+		if (!type || !group) return;
+		updateType(typeIndex, {
+			groups: type.groups.map((item, index) =>
+				index === groupIndex ? { ...item, fields: item.fields.filter((_, row) => row !== fieldIndex) } : item,
+			),
+		});
 	}
 
 	async function save() {
@@ -135,21 +187,33 @@ export function WikiFormatDialog({
 			setError("Every entry type needs a name.");
 			return;
 		}
-		if (draft.types.some((item) => item.fields.some((field) => !field.label.trim()))) {
+		if (draft.types.some((item) => item.groups.some((group) => !group.label.trim()))) {
+			setError("Every section needs a name.");
+			return;
+		}
+		if (draft.types.some((item) => item.groups.some((group) => group.fields.some((field) => !field.label.trim())))) {
 			setError("Every field needs a label.");
 			return;
 		}
 		const typeKeys = draft.types.map((item) => item.key.trim());
 		if (typeKeys.some((key) => !/^[a-z][a-z0-9_]{0,31}$/.test(key)) || new Set(typeKeys).size !== typeKeys.length) {
-			setError("Stored keys must be unique and start with a lowercase letter. Use letters, numbers, and underscores.");
+			setError("Entry type names must be unique.");
+			return;
+		}
+		const badGroups = draft.types.some((item) => {
+			const keys = item.groups.map((group) => group.key.trim());
+			return keys.some((key) => !/^[a-z][a-z0-9_]{0,31}$/.test(key)) || new Set(keys).size !== keys.length;
+		});
+		if (badGroups) {
+			setError("Section names must be unique within an entry type.");
 			return;
 		}
 		const badFields = draft.types.some((item) => {
-			const keys = item.fields.map((field) => field.key.trim());
+			const keys = item.groups.flatMap((group) => group.fields.map((field) => field.key.trim()));
 			return keys.some((key) => !/^[a-z][a-z0-9_]{0,31}$/.test(key)) || new Set(keys).size !== keys.length;
 		});
 		if (badFields) {
-			setError("Field keys must be unique within a type and start with a lowercase letter. Use letters, numbers, and underscores.");
+			setError("Field names must be unique within an entry type.");
 			return;
 		}
 		setSaving(true);
@@ -161,7 +225,12 @@ export function WikiFormatDialog({
 					...item,
 					sections: { ...item.sections, appearances: true },
 					label: item.label.trim(),
-					fields: item.fields.map((field) => ({ ...field, label: field.label.trim(), hint: field.hint.trim() })),
+					groups: item.groups.map((group) => ({
+						...group,
+						label: group.label.trim(),
+						hint: group.hint.trim(),
+						fields: group.fields.map((field) => ({ ...field, label: field.label.trim(), hint: field.hint.trim() })),
+					})),
 				})),
 			});
 			await queryClient.invalidateQueries({ queryKey: qk.wikiFormat(storyId) });
@@ -177,7 +246,7 @@ export function WikiFormatDialog({
 	async function reset() {
 		const ok = await confirm({
 			title: "Restore the default wiki format?",
-			description: "This replaces your types, sections, and fields with the starting skeleton. Entries and facts are untouched.",
+			description: "This replaces your types, sections, and fields with the starting skeleton. Entries and their saved values are untouched.",
 			confirmLabel: "Restore default",
 			destructive: true,
 		});
@@ -203,7 +272,7 @@ export function WikiFormatDialog({
 				<Dialog.Content className="dialog-card wiki-format-dialog" aria-describedby="wiki-format-hint">
 					<Dialog.Title className="dialog-title">Shape this wiki</Dialog.Title>
 					<Dialog.Description id="wiki-format-hint" className="dialog-hint">
-						Choose which entry types exist, which sections each one shows, and the fields its entries use. AI extraction reads this format.
+						Choose which entry types exist and how their pages are shaped. Each custom section is a heading with fields under it. AI extraction reads every label and hint.
 					</Dialog.Description>
 					<div className="wiki-format-toolbar">
 						<span>{draft.types.length} {draft.types.length === 1 ? "entry type" : "entry types"}</span>
@@ -211,7 +280,7 @@ export function WikiFormatDialog({
 					</div>
 					<div className="wiki-format-body">
 						{draft.types.map((type, typeIndex) => (
-							<article className="wiki-format-type" key={`${type.key}-${typeIndex}`}>
+							<article className="wiki-format-type" key={typeIndex}>
 								<div className="wiki-format-type-head">
 									<div>
 										<span className="wiki-format-key">{type.key}</span>
@@ -249,37 +318,68 @@ export function WikiFormatDialog({
 										</label>
 									))}
 								</fieldset>
-								<div className="wiki-format-fields">
+								<div className="wiki-format-groups">
 									<div className="wiki-format-fields-head">
-										<strong>Fields</strong>
-										<button type="button" className="text-button" onClick={() => addField(typeIndex)} disabled={type.fields.length >= 40}>Add field</button>
-									</div>
-									{type.fields.length === 0 && <p className="wiki-quiet">No fields. The entry still has a summary, facts, and whichever sections are on.</p>}
-									{type.fields.map((field, fieldIndex) => (
-										<div className="wiki-format-field" key={`${field.key}-${fieldIndex}`}>
-											<input
-												aria-label={`Field ${fieldIndex + 1} label`}
-												value={field.label}
-												maxLength={80}
-												placeholder="Label"
-												onChange={(event) => updateField(typeIndex, fieldIndex, { label: event.target.value })}
-											/>
-											<input
-												aria-label={`Field ${fieldIndex + 1} stored key`}
-												value={field.key}
-												maxLength={32}
-												className="wiki-format-field-key"
-												onChange={(event) => updateField(typeIndex, fieldIndex, { key: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })}
-											/>
-											<input
-												aria-label={`Field ${fieldIndex + 1} hint`}
-												value={field.hint}
-												maxLength={200}
-												placeholder="Optional hint for the extractor"
-												onChange={(event) => updateField(typeIndex, fieldIndex, { hint: event.target.value })}
-											/>
-											<button type="button" className="text-button subtle" onClick={() => removeField(typeIndex, fieldIndex)}>Remove</button>
+										<div>
+											<strong>Custom sections</strong>
+											<span className="wiki-quiet">A section is a heading. Add any fields under it.</span>
 										</div>
+										<button type="button" className="text-button" onClick={() => addGroup(typeIndex)} disabled={type.groups.length >= 20}>Add section</button>
+									</div>
+									{type.groups.length === 0 && (
+										<p className="wiki-quiet">No custom sections. Add a heading such as Personal description, then fields under it.</p>
+									)}
+									{type.groups.map((group, groupIndex) => (
+										<fieldset className="wiki-format-group" key={groupIndex}>
+											<legend className="sr-only">Section {groupIndex + 1}</legend>
+											<div className="wiki-format-group-head">
+												<input
+													aria-label={`Section ${groupIndex + 1} name`}
+													value={group.label}
+													maxLength={80}
+													placeholder="Section name"
+													onChange={(event) => updateGroup(typeIndex, groupIndex, { label: event.target.value })}
+												/>
+												<button type="button" className="text-button subtle" onClick={() => removeGroup(typeIndex, groupIndex)}>Remove section</button>
+											</div>
+											<input
+												aria-label={`Section ${groupIndex + 1} hint`}
+												value={group.hint}
+												maxLength={200}
+												placeholder="Optional hint for the AI"
+												className="wiki-format-group-hint"
+												onChange={(event) => updateGroup(typeIndex, groupIndex, { hint: event.target.value })}
+											/>
+											<div className="wiki-format-group-fields">
+												{group.fields.map((field, fieldIndex) => (
+													<div className="wiki-format-field" key={fieldIndex}>
+														<input
+															aria-label={`Field ${fieldIndex + 1} in section ${groupIndex + 1} label`}
+															value={field.label}
+															maxLength={80}
+															placeholder="Field name"
+															onChange={(event) => updateField(typeIndex, groupIndex, fieldIndex, { label: event.target.value })}
+														/>
+														<input
+															aria-label={`Field ${fieldIndex + 1} in section ${groupIndex + 1} hint`}
+															value={field.hint}
+															maxLength={200}
+															placeholder="Optional hint for the AI"
+															onChange={(event) => updateField(typeIndex, groupIndex, fieldIndex, { hint: event.target.value })}
+														/>
+														<button type="button" className="text-button subtle" onClick={() => removeField(typeIndex, groupIndex, fieldIndex)}>Remove</button>
+													</div>
+												))}
+												<button
+													type="button"
+													className="text-button"
+													onClick={() => addField(typeIndex, groupIndex)}
+													disabled={group.fields.length >= 40 || fieldKeys(type).length >= 80}
+												>
+													+ Add field
+												</button>
+											</div>
+										</fieldset>
 									))}
 								</div>
 							</article>

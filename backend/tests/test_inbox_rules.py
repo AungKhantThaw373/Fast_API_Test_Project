@@ -189,6 +189,49 @@ async def test_auto_accept_blocks_conflicts_and_respects_the_cap(user_client):
 	assert preview["held"] == 1
 
 
+async def test_auto_accept_keeps_every_value_in_a_configured_section_field(user_client):
+    story_id = await _story(user_client)
+    chapter = await _chapter(user_client, story_id, "Her eyes were grey, then green.")
+    entity = await _entity(user_client, story_id, "Mira Voss")
+    await _fact(user_client, entity["id"], chapter["id"], "grey")
+    await _fact(user_client, entity["id"], chapter["id"], "green")
+    saved = await user_client.put(
+        f"/stories/{story_id}/wiki-format",
+        json={
+            "version": 1,
+            "types": [
+                {
+                    "key": "character",
+                    "label": "Character",
+                    "groups": [
+                        {
+                            "key": "personal_description",
+                            "label": "Personal description",
+                            "fields": [{"key": "eye_color", "label": "Eye colour"}],
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+
+    inbox = (await user_client.get(f"/stories/{story_id}/inbox?kind=fact")).json()["items"]
+    await user_client.post(
+        f"/stories/{story_id}/inbox/decide",
+        json={"ids": [inbox[0]["id"]], "action": "accept"},
+    )
+    preview = (await user_client.get(f"/stories/{story_id}/inbox/rules/preview")).json()
+    assert preview["would_accept"] == 1
+    assert preview["held"] == 0
+
+    run = await user_client.post(f"/stories/{story_id}/inbox/auto-accept")
+    assert run.json() == {"accepted": 1, "held": 0}
+    facts = (await user_client.get(f"/entities/{entity['id']}/facts")).json()["facts"]
+    assert {row["status"] for row in facts} == {"accepted"}
+    assert {row["value_text"] for row in facts} == {"grey", "green"}
+
+
 async def test_inbox_counts_include_merges(user_client, session):
 	story_id = await _story(user_client)
 	await _entity(user_client, story_id, "Zephyrion")
