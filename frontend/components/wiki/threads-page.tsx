@@ -309,6 +309,12 @@ export function ThreadsPage({ storyId }: { storyId: string }) {
 
 			{threads.isPending ? (
 				<p className="wiki-quiet">Gathering open questions…</p>
+			) : threads.error ? (
+				<div className="wiki-empty" role="alert">
+					<h2>The thread board could not load.</h2>
+					<p>{threads.error instanceof Error ? threads.error.message : "Try again in a moment."}</p>
+					<button className="button button-primary" onClick={() => void threads.refetch()}>Try again</button>
+				</div>
 			) : !threads.data?.length ? (
 				<div className="wiki-empty">
 					<h2>Nothing is dangling.</h2>

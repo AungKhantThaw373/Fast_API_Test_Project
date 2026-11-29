@@ -7,11 +7,13 @@ pass, and what is deliberately left to the operator or to a future release.
 
 ## Verdict
 
-Stillroom is production-ready for a **single-owner, local-first installation**
-behind TLS and a private network. It is not a hardened multi-tenant SaaS. The
-largest remaining gaps are MFA, administrator roles, a public legal contract,
-and a verified Docker/CI/staging deployment; none of those can be honestly
-solved by adding a button.
+Stillroom is production-ready for a **single-owner installation** behind TLS,
+whether it runs on a laptop or a small server. “Local” describes where it is
+hosted, not who may use it: customers can reach a locally hosted copy, so an
+unreachable API is treated as a product surface, not a developer inconvenience.
+It is not a hardened multi-tenant SaaS. The largest remaining gaps are MFA,
+administrator roles, a public legal contract, and a verified Docker/CI/staging
+deployment; none of those can be honestly solved by adding a button.
 
 Legend: **Present** already worked before this audit · **Added** implemented in
 this pass · **Partial** exists with a documented limit · **N/A** wrong fit for
@@ -25,10 +27,11 @@ this product · **Gap** not implemented.
 | Search, filtering, autosuggest | Present | Wiki search/filter panel, story search, command palette, inbox filters, saved views. |
 | Responsive design | Present | Mobile header/nav, collapsible filters, stacked wiki rows, reflow checked at 375 px. |
 | Loading states | Added | Layout skeletons replace spinner-only screens on the library, settings, writing desk, wiki hub, and AI-provider panel. Each is `aria-busy`, announces one hidden status, and stops shimmering under reduced motion. |
+| Service outage handling | Added | Authenticated pages distinguish an unreachable API from empty data. The library, settings, writing desk, wiki hub, and diagnostics show a branded connection screen with retry; a chapter switch keeps the current chapter open and explains the failure; wiki inbox, threads, entity, and arc pages offer retry instead of a false “nothing here” state. |
 | WCAG 2.1 AA keyboard/ARIA/contrast/alt | Partial | Landmarks, skip link, focus traps, `aria-live`, visible focus, reduced motion, 12 px floor. No independent audit; CodeMirror and drag gestures remain the hardest surfaces. |
 | Custom 404 | Added | `frontend/app/not-found.tsx` returns a real HTTP 404. |
 | Custom 500 | Added | `frontend/app/error.tsx` and `global-error.tsx`; no stack traces in the UI. |
-| Custom 503 | Partial | API `/ready` returns 503 with a dependency report. There is no branded maintenance HTML page; a proxy-level maintenance response is an operator concern. |
+| Custom 503 | Partial | API `/ready` returns 503 with a dependency report. Client-side outages show a branded connection screen, but a proxy-level maintenance HTML response remains an operator concern. |
 | Client and server validation | Present | HTML constraints, form state, and Pydantic schemas; API errors keep a readable `detail`. |
 | Spam protection | Added | Per-IP registration limit plus a hidden sign-up honeypot checked on both client and server. No CAPTCHA, so no third-party script or tracking. |
 | Cookie consent | N/A | Only an HttpOnly session cookie, a CSRF cookie, and local preference/draft storage exist. There is nothing optional to consent to. |
@@ -106,6 +109,7 @@ this product · **Gap** not implemented.
 - Private-app `robots.txt` and `noindex, nofollow` metadata, plus an app icon.
 - Public `/privacy` and `/accessibility` pages, linked before sign-in and from Settings → Data & privacy.
 - Sign-up honeypot on the client and server; the per-IP limit remains the real barrier.
+- Customer-facing outage handling: API failures no longer render empty libraries, settings, or “nothing waiting” wiki screens. Network and 5xx messages are rewritten for readers, raw 5xx details are withheld, initial loads show a branded retry screen, and a failed chapter switch keeps the open chapter rather than throwing an unhandled Next.js error. Wiki inbox, threads, entity, and arc pages also expose retry. `frontend/scripts/outage-qa.mjs` (12 checks) aborts API requests in the browser to exercise the path without stopping the server.
 - `frontend/scripts/readiness-qa.mjs` (26 checks) covers the 404, robots policy, headers, legal pages, mobile reflow, landmarks, skip link, proxy health, and console/CSP errors.
 
 ## Deliberately still open

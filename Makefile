@@ -1,4 +1,4 @@
-.PHONY: dev-backend dev-frontend worker worker-once perf test test-frontend qa-wiki qa-wiki-format qa-phase6 qa-phase7 qa-phase8 qa-storage qa-readiness seed-wiki lint typecheck migrate backup install
+.PHONY: dev-backend dev-frontend worker worker-once perf test test-frontend qa-wiki qa-wiki-format qa-phase6 qa-phase7 qa-phase8 qa-storage qa-readiness qa-outage seed-wiki lint typecheck migrate backup install
 
 install:
 	cd backend && uv sync
@@ -56,6 +56,10 @@ qa-storage:
 # Error pages, private robots policy, headers, landmarks, and legal pages.
 qa-readiness:
 	cd frontend && node scripts/readiness-qa.mjs
+
+# Customer-facing API outage, retry, and failed chapter switch. API stays up.
+qa-outage:
+	cd frontend && node scripts/outage-qa.mjs
 
 # 1,000 entities for the Phase 4 performance budget: make seed-wiki EMAIL=you@example.com
 seed-wiki:

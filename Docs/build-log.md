@@ -1165,3 +1165,36 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
   wiki-format checks** pass; dashboard, settings, studio, and hub skeletons were
   captured at 1380 px and 375 px with no horizontal overflow, and each exit
   cleanly into the real content with no console or page errors.
+
+## Customer-facing outage handling
+
+- An unreachable API no longer renders an empty library, blank settings fields,
+  or a bare studio shell. The dashboard, settings, writing desk, wiki hub, and
+  diagnostics now stop at a branded **Stillroom can't reach its server** screen
+  with online/offline context, reassurance that saved work and browser drafts
+  remain, a retry button, and a short “What can I do?” note. The screen uses the
+  same `main` landmark and focus target as the rest of the app.
+- The API client now separates a failed fetch (`status === 0`) from a server
+  error (`5xx`) and exposes `isNetworkError` / `isServiceUnavailable`. Messages
+  read as product copy: “Stillroom couldn't reach its server…”, “Stillroom is
+  having trouble right now…”, and “That was a little too fast…”. Raw 5xx
+  `detail` is withheld, so a database or provider traceback can no longer reach
+  a reader.
+- A failed chapter switch is caught at the transaction boundary. The current
+  chapter stays open and an inline notice explains that it still has unsaved
+  changes or that the next chapter could not be opened. There is no unhandled
+  rejection and no Next.js error overlay.
+- Settings keeps account loading separate from the non-critical session and
+  audit lists. If either list fails, it says so instead of claiming there are no
+  active sessions or no recorded activity. The wiki review inbox, thread board,
+  entity page, and arc page now show a retry state instead of a false empty or
+  “gone” message.
+- Added `frontend/scripts/outage-qa.mjs` / `make qa-outage` (**12 checks**). It
+  aborts `/api/py/**` in the browser rather than stopping the API, so the path
+  is repeatable: dashboard retry, 375 px reflow, chapter preservation and notice,
+  and the review, thread, entity, and arc retry states, with zero page errors.
+- Verification: **65 Vitest tests**, **26 readiness checks**, **12 outage
+  checks**, and **23 wiki-format checks** pass; `tsc`, lint, and `next build` are
+  clean. With the real backend stopped, `/dashboard` showed the outage screen at
+  1280 px and 375 px with zero overflow and no page errors, then recovered after
+  restart.

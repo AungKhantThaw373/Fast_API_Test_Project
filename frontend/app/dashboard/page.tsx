@@ -6,9 +6,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
 import { LibrarySkeleton } from '@/components/loading-skeletons';
+import { ServiceUnavailable } from '@/components/service-unavailable';
 import { ConfirmProvider, useConfirm } from '@/components/confirm-dialog';
 import { StoryNameDialog } from '@/components/story-name-dialog';
-import { api, type CurrentUser, type Story, type TrashListing } from '@/lib/api';
+import { api, isServiceUnavailable, type CurrentUser, type Story, type TrashListing } from '@/lib/api';
 import { isUnauthorized } from '@/lib/auth-redirect';
 
 export default function DashboardPage() {
@@ -26,6 +27,8 @@ function DashboardInner() {
 	const [stories, setStories] = useState<Story[]>([]);
 	const [title, setTitle] = useState('');
 	const [loading, setLoading] = useState(true);
+	const [loadFailure, setLoadFailure] = useState<{ message: string; unavailable: boolean } | null>(null);
+	const [reloadKey, setReloadKey] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [deletingStoryId, setDeletingStoryId] = useState<string | null>(null);
 	const [search, setSearch] = useState('');
@@ -42,10 +45,13 @@ function DashboardInner() {
 		}).catch((cause: unknown) => {
 			if (!active) return;
 			if (isUnauthorized(cause)) return;
-			setError(cause instanceof Error ? cause.message : 'Your stories could not be loaded.');
+			setLoadFailure({
+				message: cause instanceof Error ? cause.message : 'Your stories could not be loaded.',
+				unavailable: isServiceUnavailable(cause),
+			});
 		}).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
-	}, [router]);
+	}, [router, reloadKey]);
 
 	async function createStory(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -164,6 +170,20 @@ function DashboardInner() {
 	}
 
 	if (loading) return <LibrarySkeleton />;
+	if (loadFailure) {
+		return <ServiceUnavailable
+			title={loadFailure.unavailable ? "Stillroom can't reach its server." : "Stillroom couldn't open your library."}
+			description={loadFailure.unavailable
+				? "The library couldn't be loaded because the connection to the server failed. This is usually temporary."
+				: loadFailure.message}
+			onRetry={() => {
+				setError('');
+				setLoadFailure(null);
+				setLoading(true);
+				setReloadKey((value) => value + 1);
+			}}
+		/>;
+	}
 	const collections = [...new Set(stories.map((story) => story.collection_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 	const visibleStories = stories.filter((story) =>
 		story.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&

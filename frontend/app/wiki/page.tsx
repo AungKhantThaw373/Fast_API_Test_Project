@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { WikiHubSkeleton } from '@/components/loading-skeletons';
-import { api, type Story } from '@/lib/api';
+import { ServiceUnavailable } from '@/components/service-unavailable';
+import { api, isServiceUnavailable, type Story } from '@/lib/api';
+import { isUnauthorized } from '@/lib/auth-redirect';
 
 export default function WikiHubPage() {
 	const router = useRouter();
 	const [stories, setStories] = useState<Story[] | null>(null);
-	const [error, setError] = useState('');
+	const [loadFailure, setLoadFailure] = useState<{ message: string; unavailable: boolean } | null>(null);
+	const [reloadKey, setReloadKey] = useState(0);
 
 	useEffect(() => {
 		let active = true;
@@ -20,11 +23,28 @@ export default function WikiHubPage() {
 			if (rows.length === 1) router.replace(`/stories/${rows[0].id}/wiki`);
 		}).catch((cause: unknown) => {
 			if (!active) return;
-			setError(cause instanceof Error ? cause.message : 'The wiki could not be opened.');
-			setStories([]);
+			if (isUnauthorized(cause)) return;
+			setStories(null);
+			setLoadFailure({
+				message: cause instanceof Error ? cause.message : 'The wiki could not be opened.',
+				unavailable: isServiceUnavailable(cause),
+			});
 		});
 		return () => { active = false; };
-	}, [router]);
+	}, [router, reloadKey]);
+
+	if (loadFailure) {
+		return <ServiceUnavailable
+			title={loadFailure.unavailable ? "Stillroom can't reach its server." : "Stillroom couldn't open the wiki."}
+			description={loadFailure.unavailable
+				? "The story list couldn't be loaded because the connection to the server failed. This is usually temporary."
+				: loadFailure.message}
+			onRetry={() => {
+				setLoadFailure(null);
+				setReloadKey((value) => value + 1);
+			}}
+		/>;
+	}
 
 	return <AppShell active="wiki">
 		<main className="wiki-hub-page" id="main-content" tabIndex={-1}>
@@ -33,10 +53,9 @@ export default function WikiHubPage() {
 				<h1>Every entry,<br />in full.</h1>
 				<p>People, places, facts, relationships, arcs, and open threads. Choose a novel to open its complete wiki — not the side dossier, the whole page.</p>
 			</header>
-			{error && <p className="form-error" role="alert">{error}</p>}
-			{stories === null && !error && <WikiHubSkeleton />}
+			{stories === null && <WikiHubSkeleton />}
 			{stories?.length === 1 && <div className="wiki-hub-redirect">Opening the full wiki…</div>}
-			{stories?.length === 0 && !error && (
+			{stories?.length === 0 && (
 				<div className="wiki-hub-empty">
 					<div className="eyebrow">NOTHING HERE YET</div>
 					<h2>Your wiki starts with a story.</h2>

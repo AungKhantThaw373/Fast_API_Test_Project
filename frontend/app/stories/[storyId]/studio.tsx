@@ -14,13 +14,14 @@ import { CommandPalette } from '@/components/command-palette';
 import { EditorPreferencesMenu } from '@/components/editor-preferences';
 import { ExportPanel } from '@/components/export-panel';
 import { StudioSkeleton } from '@/components/loading-skeletons';
+import { ServiceUnavailable } from '@/components/service-unavailable';
 import { StylePanel } from '@/components/style-panel';
 import { RecapPanel } from '@/components/recap-panel';
 import ManuscriptEditor, { type ManuscriptEditorHandle, type ManuscriptFormat } from '@/components/manuscript-editor';
 import { StorySearch } from '@/components/story-search';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { ConfirmProvider, useConfirm } from '@/components/confirm-dialog';
-import { ApiRequestError, api, type BibleEntry, type Chapter, type ChapterRevisionSummary, type ContinuityFinding, type RevisionDiff, type AIUsage, type Story, type StoryDetails, type StoryArc, type WikiEntity } from '@/lib/api';
+import { ApiRequestError, api, isServiceUnavailable, type BibleEntry, type Chapter, type ChapterRevisionSummary, type ContinuityFinding, type RevisionDiff, type AIUsage, type Story, type StoryDetails, type StoryArc, type WikiEntity } from '@/lib/api';
 import { isUnauthorized } from '@/lib/auth-redirect';
 import { decideDraft, deleteDraft, getDraft, type DraftRecord } from '@/lib/draft-buffer';
 import { saveStatus } from '@/lib/save-state';
@@ -90,6 +91,8 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 	const [pane, setPane] = useState<Pane>('notes');
 	const [askFocus, setAskFocus] = useState(0);
 	const [loading, setLoading] = useState(true);
+	const [loadFailure, setLoadFailure] = useState<{ message: string; unavailable: boolean } | null>(null);
+	const [reloadKey, setReloadKey] = useState(0);
 	const [checking, setChecking] = useState(false);
 	const [indexWorkerAlive, setIndexWorkerAlive] = useState<boolean | null>(null);
 	const [checkRetryCountdown, setCheckRetryCountdown] = useState(0);
@@ -236,6 +239,8 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 	useEffect(() => {
 		let alive = true;
 		async function load() {
+			setLoading(true);
+			setLoadFailure(null);
 			try {
 				const [storyData, bible, entityList, storyList, arcList, usage] = await Promise.all([
 					api.story(storyId),
@@ -285,14 +290,17 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 			} catch (cause) {
 				if (!alive) return;
 				if (isUnauthorized(cause)) return;
-				setError(cause instanceof Error ? cause.message : 'This story could not be opened.');
+				setLoadFailure({
+					message: cause instanceof Error ? cause.message : 'This story could not be opened.',
+					unavailable: isServiceUnavailable(cause),
+				});
 			} finally {
 				if (alive) setLoading(false);
 			}
 		}
 		void load();
 		return () => { alive = false; };
-	}, [storyId, router, resolveChapterDraft, deepChapterId, revisionRef, savedRef, setConflict, setHasUnsavedChanges, setSaveState]);
+	}, [storyId, router, resolveChapterDraft, deepChapterId, revisionRef, savedRef, setConflict, setHasUnsavedChanges, setSaveState, reloadKey]);
 
 	// Once the linked chapter is on screen, put the caret on the cited line.
 	useEffect(() => {
@@ -452,28 +460,38 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 	}, [navigate, storyId]);
 
 	const selectChapter = useCallback(async (chapter: Chapter) => {
-		if (activeChapter) {
-			await persistChapter(activeChapter.id, draftTitle, draftContent);
-			const saved = savedRef.current.get(activeChapter.id);
-			if (!saved || saved.title !== draftTitle || saved.content !== draftContent) return;
+		try {
+			if (activeChapter) {
+				await persistChapter(activeChapter.id, draftTitle, draftContent);
+				const saved = savedRef.current.get(activeChapter.id);
+				if (!saved || saved.title !== draftTitle || saved.content !== draftContent) {
+					setError('Your current chapter has changes that have not reached the server yet. It is still open here; try again before switching chapters.');
+					return;
+				}
+			}
+			const fullChapter = await api.chapter(chapter.id);
+			const resolved = await resolveChapterDraft(fullChapter);
+			revisionRef.current.set(chapter.id, fullChapter.revision);
+			savedRef.current.set(chapter.id, { title: fullChapter.title, content: fullChapter.content ?? '' });
+			setChapters((current) => current.map((item) => item.id === chapter.id ? fullChapter : item));
+			setActiveId(chapter.id);
+			setFindingsTargetChapterId(chapter.id);
+			setHasUnsavedChanges(resolved.conflict !== null);
+			setRecovered(resolved.recovered);
+			setConflict(resolved.conflict);
+			setSaveState(resolved.conflict
+				? { status: 'conflict', serverRevision: fullChapter.revision, localContent: resolved.content }
+				: { status: 'saved', revision: fullChapter.revision });
+			window.sessionStorage.setItem(`stillroom-active-chapter:${storyId}`, chapter.id);
+			setDraftTitle(resolved.title);
+			setDraftContent(resolved.content);
+			setError('');
+		} catch (cause) {
+			if (isUnauthorized(cause)) return;
+			setError(isServiceUnavailable(cause)
+				? "Stillroom can't open that chapter because the server is unreachable. Your current chapter is still open; try again when the connection returns."
+				: cause instanceof Error ? cause.message : 'That chapter could not be opened.');
 		}
-		const fullChapter = await api.chapter(chapter.id);
-		const resolved = await resolveChapterDraft(fullChapter);
-		revisionRef.current.set(chapter.id, fullChapter.revision);
-		savedRef.current.set(chapter.id, { title: fullChapter.title, content: fullChapter.content ?? '' });
-		setChapters((current) => current.map((item) => item.id === chapter.id ? fullChapter : item));
-		setActiveId(chapter.id);
-		setFindingsTargetChapterId(chapter.id);
-		setHasUnsavedChanges(resolved.conflict !== null);
-		setRecovered(resolved.recovered);
-		setConflict(resolved.conflict);
-		setSaveState(resolved.conflict
-			? { status: 'conflict', serverRevision: fullChapter.revision, localContent: resolved.content }
-			: { status: 'saved', revision: fullChapter.revision });
-		window.sessionStorage.setItem(`stillroom-active-chapter:${storyId}`, chapter.id);
-		setDraftTitle(resolved.title);
-		setDraftContent(resolved.content);
-		setError('');
 	}, [activeChapter, draftTitle, draftContent, persistChapter, storyId, resolveChapterDraft, revisionRef, savedRef, setConflict, setHasUnsavedChanges, setSaveState]);
 
 	async function addChapter() {
@@ -1009,6 +1027,20 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 	}
 
 	if (loading) return <StudioSkeleton />;
+	if (loadFailure) {
+		return <ServiceUnavailable
+			title={loadFailure.unavailable ? "Stillroom can't reach its server." : "Stillroom couldn't open this story."}
+			description={loadFailure.unavailable
+				? "The writing desk couldn't be loaded because the connection to the server failed. This is usually temporary."
+				: loadFailure.message}
+			onRetry={() => {
+				setError('');
+				setLoadFailure(null);
+				setLoading(true);
+				setReloadKey((value) => value + 1);
+			}}
+		/>;
+	}
 	if (!story) return <main className="quiet-loading"><p>{error || 'This story is not available.'}</p><button className="text-button" onClick={() => router.push("/dashboard")}>Back to stories</button></main>;
 
 	const savedScanReady = lastScan !== null && activeChapter !== null && lastScan.chapterId === activeChapter.id && lastScan.revision === activeChapter.revision;

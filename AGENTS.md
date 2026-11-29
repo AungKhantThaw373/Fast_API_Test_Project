@@ -27,13 +27,14 @@ make dev-backend      # uvicorn app.app:app --reload --port 8000
 make dev-frontend     # next dev on :3000
 make worker           # durable job worker (long AI work); run exactly one
 make test             # backend pytest (263 tests)
-make test-frontend    # vitest (61 tests)
+make test-frontend    # vitest (65 tests)
 make qa-wiki-format   # 23 story-wiki format/section/provenance checks
 make qa-phase6        # 8 Playwright local-AI checks
 make qa-phase7        # 8 Playwright writing/export/accessibility suites (85 checks)
 make qa-phase8        # 15 diagnostics/account-data checks
 make qa-storage       # 10 storage/retention checks
 make qa-readiness     # 26 production shell/header/legal/a11y checks
+make qa-outage        # 12 outage/retry/chapter failure checks
 make lint typecheck   # ruff + eslint, pyright + tsc
 ./scripts/backup.sh   # pg_dump, no Docker
 ./scripts/verify-backup.sh backups/<dump>  # restore into a throwaway DB
@@ -145,12 +146,12 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   `budget_usd`/`remaining_usd` response fields, and `Story.monthly_ai_budget`
   API field are gone. The legacy DB column and backup schema remain only so old
   backups still restore; usage calls, spend, tokens, and the purpose ledger stay.
-- Frontend: lint, `tsc --noEmit`, `next build`, 61 vitest tests, and npm audit
+- Frontend: lint, `tsc --noEmit`, `next build`, 65 vitest tests, and npm audit
   clean. Expired sessions redirect once to `/login?next=<page>` and return there
   after sign-in (5 unit tests, 2 browser checks).
 - Browser QA: 8 Phase 7 suites / 85 checks, 15 Phase 8 checks, 10 Phase 9
-  storage checks, 7 canon-coverage checks, 23 wiki-format checks, and 26
-  readiness checks against the production build.
+  storage checks, 7 canon-coverage checks, 23 wiki-format checks, 26 readiness
+  checks, and 12 outage checks against the production build.
 - Production-readiness audit (`Docs/readiness-audit.md`): custom 404/500,
   skip link and one main landmark per page, enforced production CSP/HSTS,
   private `robots.txt` + noindex, public privacy/accessibility pages, and a
@@ -162,6 +163,12 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   eventual shape. `frontend/components/loading-skeletons.tsx` owns the
   variants; every region sets `aria-busy`, exposes one visually hidden
   `role="status"`, and stops its shimmer under `prefers-reduced-motion`.
+- Customer-facing outages: when the API is unreachable, dashboard, settings,
+  writing desk, wiki hub, and diagnostics show `ServiceUnavailable` with retry,
+  not an empty page. A failed chapter switch keeps the current chapter and shows
+  an inline notice. Wiki inbox, threads, entity, and arc pages also retry rather
+  than claim the data is empty or gone. `lib/api.ts` exposes
+  `isNetworkError`/`isServiceUnavailable` and withholds raw 5xx details.
 - CI workflow is committed but has never run on GitHub. Docker is not installed
   here, so the Compose stack has not been built or run.
 

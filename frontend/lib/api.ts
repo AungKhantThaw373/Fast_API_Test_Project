@@ -21,6 +21,16 @@ export class ApiRequestError extends Error {
 	}
 }
 
+/** A thrown fetch means the browser never got an HTTP response. */
+export function isNetworkError(error: unknown): error is ApiRequestError {
+	return error instanceof ApiRequestError && error.status === 0;
+}
+
+/** Failures where retrying the page is more useful than an empty screen. */
+export function isServiceUnavailable(error: unknown): error is ApiRequestError {
+	return error instanceof ApiRequestError && (error.status === 0 || error.status >= 500);
+}
+
 export interface CurrentUser {
 	id: string;
 	username: string;
@@ -639,12 +649,14 @@ async function download(path: string): Promise<{ blob: Blob; filename: string }>
 	try {
 		response = await fetch(`${API_BASE_URL}${path}`, { credentials: "include", cache: "no-store" });
 	} catch {
-		throw new ApiRequestError("Could not reach the server. Check that the backend is running, then try again.", 0);
+		throw new ApiRequestError("Stillroom couldn't reach its server. Check your connection and try again.", 0);
 	}
 	if (!response.ok) {
 		if (response.status === 401) redirectToLogin();
 		const body = await response.json().catch(() => null);
-		throw new ApiRequestError(typeof body?.detail === "string" ? body.detail : "That file could not be prepared.", response.status);
+		const detail = response.status < 500 && typeof body?.detail === "string" ? body.detail : undefined;
+		const fallback = response.status >= 500 ? errorFallback(response.status) : "That file could not be prepared.";
+		throw new ApiRequestError(detail ?? fallback, response.status);
 	}
 	const disposition = response.headers.get("Content-Disposition") ?? "";
 	const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
@@ -671,6 +683,14 @@ export async function ensureCsrf(): Promise<void> {
 	}
 }
 
+function errorFallback(status: number): string {
+	if (status === 429) return "That was a little too fast. Wait a moment and try again.";
+	if (status >= 500) return "Stillroom is having trouble right now. Try again in a moment.";
+	if (status === 403) return "You don't have access to that.";
+	if (status === 404) return "That could not be found.";
+	return "That request could not be completed.";
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	const headers = new Headers(init?.headers);
 	const method = (init?.method ?? "GET").toUpperCase();
@@ -690,7 +710,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 			headers,
 		});
 	} catch {
-		throw new ApiRequestError("Could not reach the server. Check that the backend is running, then try again.", 0);
+		throw new ApiRequestError("Stillroom couldn't reach its server. Check your connection and try again.", 0);
 	}
 	if (!response.ok) {
 		if (response.status === 401 && !isAuthEndpoint(path)) redirectToLogin();
@@ -698,7 +718,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		const retryAfterValue = response.headers.get("Retry-After");
 		const retryAfterSeconds = retryAfterValue && /^\d+(\.\d+)?$/.test(retryAfterValue) ? Math.ceil(Number(retryAfterValue)) : undefined;
 		// A structured 409 body arrives as sibling keys next to `detail`.
-		const detail = typeof body?.detail === "string" ? body.detail : undefined;
+		// Server errors get a plain-language fallback instead of internal text.
+		const detail = response.status < 500 && typeof body?.detail === "string" ? body.detail : undefined;
 		const conflict = typeof body?.current_revision === "number"
 			? {
 				currentRevision: body.current_revision as number,
@@ -707,7 +728,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 				updatedAt: String(body.updated_at ?? ""),
 			}
 			: undefined;
-		throw new ApiRequestError(detail ?? "Request failed", response.status, retryAfterSeconds, conflict);
+		throw new ApiRequestError(detail ?? errorFallback(response.status), response.status, retryAfterSeconds, conflict);
 	}
 	if (response.status === 204) return undefined as T;
 	return response.json() as Promise<T>;

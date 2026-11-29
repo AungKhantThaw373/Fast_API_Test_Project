@@ -194,11 +194,14 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 	if (entity.error || !entity.data) {
 		return (
 			<div className="wiki-empty" role="alert">
-				<h2>That entry is not available.</h2>
+				<h2>{entity.error ? "That entry could not load." : "That entry is not available."}</h2>
 				<p>{entity.error instanceof Error ? entity.error.message : "It may have been merged or archived."}</p>
-				<Link className="button button-primary" href={`/stories/${storyId}/wiki`}>
-					Back to the wiki
-				</Link>
+				<div className="wiki-empty-actions">
+					{entity.error && <button className="button button-primary" onClick={() => void entity.refetch()}>Try again</button>}
+					<Link className={entity.error ? "text-button" : "button button-primary"} href={`/stories/${storyId}/wiki`}>
+						Back to the wiki
+					</Link>
+				</div>
 			</div>
 		);
 	}
