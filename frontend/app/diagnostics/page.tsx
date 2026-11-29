@@ -69,7 +69,7 @@ export default function DiagnosticsPage() {
 	const expired = storage ? storage.expired.stories + storage.expired.chapters + storage.expired.jobs : 0;
 
 	return <AppShell active="diagnostics">
-		<section className="general-settings-page diagnostics-page">
+		<main className="general-settings-page diagnostics-page" id="main-content" tabIndex={-1}>
 			<header className="diagnostics-heading">
 				<div><div className="eyebrow">SYSTEM HEALTH</div><h1>Diagnostics</h1><p>Database, queue, model, backup, and storage signals in one place.</p></div>
 				<button className="quiet-button" onClick={() => void load()} disabled={loading}>{loading ? 'Checking…' : 'Refresh'}</button>
@@ -121,6 +121,6 @@ export default function DiagnosticsPage() {
 					{storageNote && <p role="status" className="diagnostic-note">{storageNote}</p>}
 				</section>}
 			</>}
-		</section>
+		</main>
 	</AppShell>;
 }

@@ -1115,3 +1115,53 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
   the desk section headings, and mobile entry overflow. The full backend suite
   passed in 303 seconds; the wiki-format suite remains the production-build
   gate.
+
+## Production-readiness audit
+
+- Audited the app against the full readiness checklist (UX, accessibility,
+  authentication, security, performance, SEO, content/business, monitoring and
+  delivery). `Docs/readiness-audit.md` records every item as present, added,
+  partial, not applicable, or an explicit gap.
+- Added custom 404, route-level 500, and root global-error surfaces. They are
+  keyboard reachable, explain what happened without a stack trace, and offer a
+  retry or a route back to the library.
+- Added one `<main>` landmark to every authenticated surface, a first-tab
+  **Skip to content** link that moves focus into the page, and a distinct label
+  for the compact mobile navigation.
+- Next now enforces a production CSP (external scripts, objects, framing, and
+  form posts blocked), HSTS, `X-Permitted-Cross-Domain-Policies`, and
+  `Cross-Origin-Opener-Policy`. Development keeps the policy report-only with
+  HMR allowances.
+- Added a private-app `robots.txt` (`Disallow: /`), `noindex, nofollow` root
+  metadata, and an app icon. No sitemap or Open Graph cards: this is a private
+  tool, not a public content site.
+- Added public `/privacy` and `/accessibility` pages and linked them from the
+  sign-in screen and Settings. The privacy note covers storage, essential
+  cookies, AI-provider boundaries, export/deletion, and retention; the
+  accessibility statement states the WCAG 2.1 AA target and known limits.
+- Added a sign-up honeypot checked by both the client and `POST /register`,
+  alongside the existing per-IP registration limit. No CAPTCHA or third-party
+  script was added.
+- Added `frontend/scripts/readiness-qa.mjs` (26 production-build checks):
+  robots policy, headers, 404, legal pages, mobile reflow, landmarks, skip link,
+  proxy health, and zero console/CSP errors. `make qa-readiness` runs it.
+- Verification: **263 backend tests**, **61 Vitest tests**, **26 readiness
+  checks**, and **23 wiki-format checks**; Ruff, Pyright, `tsc`, lint, and
+  `next build` are clean. Backend suite passed in 276 seconds.
+
+## Loading skeletons
+
+- Replaced the spinner-only opening states on the library, settings, writing
+  desk, wiki hub, and AI-provider panel with layout skeletons that keep the
+  page's shape while data arrives. The small inline spinner remains only for
+  compact actions.
+- Added `frontend/components/loading-skeletons.tsx` with five matching
+  variants, plus shared shimmer, dark-theme, mobile, and reduced-motion styles
+  in `globals.css`.
+- Skeletons are silent decoration: each loading region sets `aria-busy` and
+  owns one visually hidden `role="status"` message, while the placeholder
+  blocks are `aria-hidden`. No text, focus target, or fake control is exposed.
+- Verification: **61 Vitest tests**, **26 readiness checks**, and **23
+  wiki-format checks** pass; dashboard, settings, studio, and hub skeletons were
+  captured at 1380 px and 375 px with no horizontal overflow, and each exit
+  cleanly into the real content with no console or page errors.

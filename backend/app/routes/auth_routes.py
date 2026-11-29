@@ -79,6 +79,9 @@ async def register(
     user_in: UserCreate,
     session: AsyncSession = Depends(get_async_session),
 ):
+    if user_in.company_website.strip():
+        # Deliberately generic: do not teach a bot which field gave it away.
+        raise HTTPException(status_code=400, detail="Registration could not be completed.")
     exists = await session.scalar(
         select(User.id).where(
             (func.lower(User.email) == user_in.email.strip().lower())

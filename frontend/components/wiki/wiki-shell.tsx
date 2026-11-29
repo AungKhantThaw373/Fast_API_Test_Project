@@ -243,7 +243,7 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 		<AppShell active="wiki" user={user} showBottomNav={false} rail={storyRail} aside={isIndex ? storyTools : undefined} lockPage>
 			{mobileStoryControls}
 			<WikiFormatProvider format={wikiFormat.data ?? null}>
-				<section className="wiki-main">{children}</section>
+				<main className="wiki-main" id="main-content" tabIndex={-1}>{children}</main>
 			</WikiFormatProvider>
 
 			<CommandPalette storyId={storyId} chapters={chapters.data ?? []} />

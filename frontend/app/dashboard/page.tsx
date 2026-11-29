@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/app-shell';
+import { LibrarySkeleton } from '@/components/loading-skeletons';
 import { ConfirmProvider, useConfirm } from '@/components/confirm-dialog';
 import { StoryNameDialog } from '@/components/story-name-dialog';
 import { api, type CurrentUser, type Story, type TrashListing } from '@/lib/api';
@@ -162,7 +163,7 @@ function DashboardInner() {
 		}
 	}
 
-	if (loading) return <main className="quiet-loading"><span className="loading-mark" /><p>Opening your desk…</p></main>;
+	if (loading) return <LibrarySkeleton />;
 	const collections = [...new Set(stories.map((story) => story.collection_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 	const visibleStories = stories.filter((story) =>
 		story.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
@@ -184,7 +185,7 @@ function DashboardInner() {
 
 	return (
 		<AppShell active="library" user={user?.username}>
-			<section className="library-content library-home">
+			<main className="library-content library-home" id="main-content" tabIndex={-1}>
 				<div className="library-hero">
 					<div className="library-hero-copy">
 						<div className="eyebrow"><span className="eyebrow-rule" /> STILLROOM / YOUR LIBRARY</div>
@@ -261,7 +262,7 @@ function DashboardInner() {
 					</>}
 				</section>
 				<footer className="library-footer">Stillroom keeps the details. The story stays yours.</footer>
-			</section>
+			</main>
 			<StoryNameDialog
 				open={rename !== null}
 				title={rename?.field === 'title' ? 'Rename story' : 'Change collection'}

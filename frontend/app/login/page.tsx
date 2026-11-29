@@ -15,6 +15,7 @@ export default function LoginPage() {
 	const [error, setError] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState('');
+	const [companyWebsite, setCompanyWebsite] = useState('');
 
 	useEffect(() => {
 		void ensureCsrf();
@@ -26,6 +27,10 @@ export default function LoginPage() {
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (mode === 'signup' && companyWebsite.trim()) {
+			setError('Please try again.');
+			return;
+		}
 		setBusy(true);
 		setError('');
 		try {
@@ -49,6 +54,11 @@ export default function LoginPage() {
 				<h1>{mode === 'signin' ? 'Welcome back.' : 'Make room for your story.'}</h1>
 				<p className="auth-intro">Your words stay yours. Stillroom keeps the details in order.</p>
 				<form className="auth-form" onSubmit={submit}>
+					{mode === 'signup' && (
+						<label className="auth-honeypot" aria-hidden="true">Company website
+							<input name="company_website" tabIndex={-1} autoComplete="off" value={companyWebsite} onChange={(event) => setCompanyWebsite(event.target.value)} />
+						</label>
+					)}
 					{mode === 'signup' && <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} required minLength={2} maxLength={40} autoComplete="username" /></label>}
 					<label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" /></label>
 					<label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={mode === 'signup' ? 10 : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
@@ -64,6 +74,7 @@ export default function LoginPage() {
 				</p>
 			</section>
 			<p className="auth-footnote">No generated prose. Just space to write, and help keeping your story straight.</p>
+			<p className="auth-legal"><Link href="/privacy">Privacy</Link><span aria-hidden="true">·</span><Link href="/accessibility">Accessibility</Link></p>
 		</main>
 	);
 }

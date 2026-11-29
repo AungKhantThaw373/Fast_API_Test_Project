@@ -26,13 +26,14 @@ cd frontend && npm ci
 make dev-backend      # uvicorn app.app:app --reload --port 8000
 make dev-frontend     # next dev on :3000
 make worker           # durable job worker (long AI work); run exactly one
-make test             # backend pytest (262 tests)
+make test             # backend pytest (263 tests)
 make test-frontend    # vitest (61 tests)
 make qa-wiki-format   # 23 story-wiki format/section/provenance checks
 make qa-phase6        # 8 Playwright local-AI checks
 make qa-phase7        # 8 Playwright writing/export/accessibility suites (85 checks)
 make qa-phase8        # 15 diagnostics/account-data checks
 make qa-storage       # 10 storage/retention checks
+make qa-readiness     # 26 production shell/header/legal/a11y checks
 make lint typecheck   # ruff + eslint, pyright + tsc
 ./scripts/backup.sh   # pg_dump, no Docker
 ./scripts/verify-backup.sh backups/<dump>  # restore into a throwaway DB
@@ -98,7 +99,7 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   runbook/privacy/limitations docs. Release drills passed on a fresh database,
   a real scale backup, all exports, and a measured 30-minute mixed soak. The
   fixture is synthetic and the longest soak is 30 minutes, not 24 hours.
-- Backend: 262 tests pass, ruff and pyright clean, pip-audit clean.
+- Backend: 263 tests pass, ruff and pyright clean, pip-audit clean.
 - The separate draft-file library page and its upload/manage API are retired.
   Existing uploads stay in PostgreSQL and are still included in account export;
   no `/editing` page or endpoints are served.
@@ -148,8 +149,19 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   clean. Expired sessions redirect once to `/login?next=<page>` and return there
   after sign-in (5 unit tests, 2 browser checks).
 - Browser QA: 8 Phase 7 suites / 85 checks, 15 Phase 8 checks, 10 Phase 9
-  storage checks, 7 canon-coverage checks, and 23 wiki-format checks against
-  the production build.
+  storage checks, 7 canon-coverage checks, 23 wiki-format checks, and 26
+  readiness checks against the production build.
+- Production-readiness audit (`Docs/readiness-audit.md`): custom 404/500,
+  skip link and one main landmark per page, enforced production CSP/HSTS,
+  private `robots.txt` + noindex, public privacy/accessibility pages, and a
+  sign-up honeypot backed by the registration rate limit. MFA, admin RBAC, a
+  terms contract, proxy-level TLS/DDoS/maintenance, encrypted off-site backups,
+  and an independent WCAG audit remain explicit gaps, not pretend features.
+- Loading states are layout skeletons, not spinner-only screens: library,
+  settings, writing desk, wiki hub, and AI-provider panel each keep their
+  eventual shape. `frontend/components/loading-skeletons.tsx` owns the
+  variants; every region sets `aria-busy`, exposes one visually hidden
+  `role="status"`, and stops its shimmer under `prefers-reduced-motion`.
 - CI workflow is committed but has never run on GitHub. Docker is not installed
   here, so the Compose stack has not been built or run.
 

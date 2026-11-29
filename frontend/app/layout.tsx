@@ -4,8 +4,10 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-	title: "Stillroom — Writing",
+	title: { default: "Stillroom — Writing", template: "%s — Stillroom" },
 	description: "A quiet chapter writing studio and a structured wiki for story memory.",
+	applicationName: "Stillroom",
+	robots: { index: false, follow: false, nocache: true },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -7,6 +7,7 @@ import { api, type AuditEvent, type AuthSession, type CurrentUser } from '@/lib/
 import { isUnauthorized } from '@/lib/auth-redirect';
 import { AIProviderSettingsForm } from '@/components/ai-provider-settings';
 import { AppShell } from '@/components/app-shell';
+import { SettingsSkeleton } from '@/components/loading-skeletons';
 
 type SettingsSection = 'profile' | 'ai' | 'security' | 'sessions' | 'data' | 'activity';
 
@@ -85,7 +86,7 @@ function SettingsPanel({
 
 export default function GeneralSettingsPage() {
 	return (
-		<Suspense fallback={<main className="quiet-loading"><span className="loading-mark" /><p>Opening settings…</p></main>}>
+		<Suspense fallback={<SettingsSkeleton />}>
 			<SettingsInner />
 		</Suspense>
 	);
@@ -189,13 +190,13 @@ function SettingsInner() {
 		}
 	}
 
-	if (loading) return <main className="quiet-loading"><span className="loading-mark" /><p>Opening settings…</p></main>;
+	if (loading) return <SettingsSkeleton />;
 
 	const backHref = storyId ? `/stories/${storyId}` : '/dashboard';
 	const backLabel = storyId ? 'Back to the writing desk' : 'Back to the library';
 
 	return <AppShell active="settings" user={user?.username}>
-		<main className="settings-page">
+		<main className="settings-page" id="main-content" tabIndex={-1}>
 			<header className="settings-head">
 				<Link className="settings-back" href={backHref}>← {backLabel}</Link>
 				<div className="eyebrow">YOUR WORKSPACE</div>
@@ -265,6 +266,7 @@ function SettingsInner() {
 							<SettingsPanel id="data" eyebrow="YOUR DATA" title="Take it with you" description="Download every story, chapter, wiki entry, draft file, and preference in one archive. Provider API keys are never included.">
 								<div className="settings-actions"><a className="button button-primary" href={api.accountExportUrl} download>Export all my data (.zip)</a></div>
 								<p className="settings-note">Deleted stories and chapters wait in the trash for 30 days. Deleting your account removes everything immediately, including that trash; the export above is the only copy you keep.</p>
+								<p className="settings-note">Read <Link href="/privacy">how Stillroom handles your data</Link> or the <Link href="/accessibility">accessibility statement</Link>.</p>
 							</SettingsPanel>
 							<SettingsPanel id="delete-account" eyebrow="DANGER ZONE" title="Delete this account" description="This removes your account and every story, chapter, wiki entry, upload, session, and setting. It cannot be undone and is not limited to the trash." danger>
 								<form className="account-form settings-form" onSubmit={deleteAccount}>

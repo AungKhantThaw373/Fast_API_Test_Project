@@ -16,6 +16,7 @@
     "qa:phase7": "node scripts/phase7-qa.mjs",
     "qa:phase8": "node scripts/phase8-qa.mjs",
     "qa:storage": "node scripts/storage-qa.mjs",
+    "qa:readiness": "node scripts/readiness-qa.mjs",
     "perf:wiki": "node scripts/wiki-perf.mjs"
   },
   "dependencies": {

@@ -40,6 +40,7 @@ export function AppShell({
 
 	return (
 		<div className={`app-frame${lockPage ? " app-frame-locked" : ""}${aside ? " app-frame-with-aside" : ""}`}>
+			<a className="skip-link" href="#main-content">Skip to content</a>
 			<aside className="app-rail" aria-label="Workspace">
 				<Link className="app-rail-brand" href="/dashboard">
 					<span className="app-rail-mark" aria-hidden="true">s</span>
@@ -74,7 +75,7 @@ export function AppShell({
 			</div>
 			{aside && <aside className="app-aside">{aside}</aside>}
 			{showBottomNav && (
-				<nav className="app-bottom-nav" aria-label="Workspace">
+				<nav className="app-bottom-nav" aria-label="Workspace, compact">
 					{NAV.map((item) => (
 						<Link key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.label}</Link>
 					))}

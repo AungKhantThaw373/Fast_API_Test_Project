@@ -13,6 +13,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { CommandPalette } from '@/components/command-palette';
 import { EditorPreferencesMenu } from '@/components/editor-preferences';
 import { ExportPanel } from '@/components/export-panel';
+import { StudioSkeleton } from '@/components/loading-skeletons';
 import { StylePanel } from '@/components/style-panel';
 import { RecapPanel } from '@/components/recap-panel';
 import ManuscriptEditor, { type ManuscriptEditorHandle, type ManuscriptFormat } from '@/components/manuscript-editor';
@@ -1007,7 +1008,7 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 		}
 	}
 
-	if (loading) return <main className="quiet-loading"><span className="loading-mark" /><p>Opening your writing desk…</p></main>;
+	if (loading) return <StudioSkeleton />;
 	if (!story) return <main className="quiet-loading"><p>{error || 'This story is not available.'}</p><button className="text-button" onClick={() => router.push("/dashboard")}>Back to stories</button></main>;
 
 	const savedScanReady = lastScan !== null && activeChapter !== null && lastScan.chapterId === activeChapter.id && lastScan.revision === activeChapter.revision;
@@ -1022,7 +1023,7 @@ function StoryStudioInner({ storyId }: { storyId: string }) {
 	};
 
 	return (
-		<main className={'studio-shell' + (focusMode ? ' focus-mode' : '')}>
+		<main id="main-content" tabIndex={-1} className={'studio-shell' + (focusMode ? ' focus-mode' : '')}>
 			<aside className="chapter-rail">
 				<div className="rail-brand-row"><button className="wordmark" onClick={() => void navigate("/dashboard")}><span className="wordmark-icon">s</span>stillroom</button><button className="back-link" onClick={() => void navigate("/dashboard")} aria-label="Back to stories">←</button></div>
 				<div className="book-label">YOUR STORY</div><div className="rail-story-title" title={story.title}>{story.title}</div>

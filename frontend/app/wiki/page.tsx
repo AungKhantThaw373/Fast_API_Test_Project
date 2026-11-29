@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { WikiHubSkeleton } from '@/components/loading-skeletons';
 import { api, type Story } from '@/lib/api';
 
 export default function WikiHubPage() {
@@ -26,14 +27,14 @@ export default function WikiHubPage() {
 	}, [router]);
 
 	return <AppShell active="wiki">
-		<main className="wiki-hub-page">
+		<main className="wiki-hub-page" id="main-content" tabIndex={-1}>
 			<header className="wiki-hub-head">
 				<div className="eyebrow">THE STORY BIBLE</div>
 				<h1>Every entry,<br />in full.</h1>
 				<p>People, places, facts, relationships, arcs, and open threads. Choose a novel to open its complete wiki — not the side dossier, the whole page.</p>
 			</header>
 			{error && <p className="form-error" role="alert">{error}</p>}
-			{stories === null && !error && <div className="wiki-hub-loading"><span className="loading-mark" /><span>Opening the shelves…</span></div>}
+			{stories === null && !error && <WikiHubSkeleton />}
 			{stories?.length === 1 && <div className="wiki-hub-redirect">Opening the full wiki…</div>}
 			{stories?.length === 0 && !error && (
 				<div className="wiki-hub-empty">
