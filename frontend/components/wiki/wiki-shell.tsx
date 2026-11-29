@@ -113,6 +113,8 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 		searchRef.current?.focus();
 	};
 
+	const isIndex = pathname.endsWith("/wiki");
+
 	const storyRail = (
 		<div className="story-rail">
 			<Link className="story-rail-back" href={`/stories/${storyId}`}>← Writing desk</Link>
@@ -139,17 +141,25 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 			) : null}
 
 			<nav className="story-wiki-nav" aria-label="Wiki sections">
-				<Link href={`/stories/${storyId}/wiki`} aria-current={pathname.endsWith("/wiki") ? "page" : undefined}>Wiki</Link>
+				<Link href={`/stories/${storyId}/wiki`} aria-current={isIndex ? "page" : undefined}>Wiki</Link>
 				<Link href={`/stories/${storyId}/wiki/review`} aria-current={pathname.endsWith("/review") ? "page" : undefined}>Review</Link>
 				<Link href={`/stories/${storyId}/wiki/threads`} aria-current={pathname.endsWith("/threads") ? "page" : undefined}>Threads</Link>
 				<Link href={`/stories/${storyId}`}>Write</Link>
 			</nav>
+		</div>
+	);
 
-			<div className="story-filters">
-				<label className="wiki-search">
-					<span className="sr-only">Search the wiki</span>
-					<input ref={searchRef} type="search" value={filters.q} onChange={(event) => apply({ ...filters, q: event.target.value })} placeholder="Search names, aliases…  /" autoComplete="off" />
-				</label>
+	const storyTools = (
+		<div className="wiki-tools">
+			<div className="wiki-tools-head">
+				<span>FIND AN ENTRY</span>
+				<strong>Search the wiki</strong>
+			</div>
+			<label className="wiki-search">
+				<span className="sr-only">Search the wiki</span>
+				<input ref={searchRef} type="search" value={filters.q} onChange={(event) => apply({ ...filters, q: event.target.value })} placeholder="Names, aliases…  /" autoComplete="off" />
+			</label>
+			<div className="wiki-tools-filters">
 				<label className="wiki-select">
 					<span>Type</span>
 					<select value={filters.type} onChange={(event) => apply({ ...filters, type: event.target.value })}>
@@ -166,7 +176,6 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 					</select>
 				</label>
 			</div>
-
 			<label className="wiki-select">
 				<span>Arc</span>
 				<select value={filters.arc} onChange={(event) => apply({ ...filters, arc: event.target.value })} aria-label="Filter by arc">
@@ -178,7 +187,6 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 				{entities.isPending ? "Counting…" : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`}
 				{hasActiveFilters(filters) && <button className="text-button subtle" onClick={clearAll}>Clear</button>}
 			</div>
-
 			<SavedViews filters={filters} onApply={apply} types={wikiFormat.data?.types} />
 			<button className="button button-primary button-wide wiki-new-button" onClick={() => setAddOpen(true)}>＋ New entry</button>
 			<p className="story-rail-keys"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>/</kbd> search</p>
@@ -232,7 +240,7 @@ function WikiShellInner({ storyId, children }: { storyId: string; children: Reac
 	);
 
 	return (
-		<AppShell active="wiki" user={user} showBottomNav={false} rail={storyRail} lockPage>
+		<AppShell active="wiki" user={user} showBottomNav={false} rail={storyRail} aside={isIndex ? storyTools : undefined} lockPage>
 			{mobileStoryControls}
 			<WikiFormatProvider format={wikiFormat.data ?? null}>
 				<section className="wiki-main">{children}</section>

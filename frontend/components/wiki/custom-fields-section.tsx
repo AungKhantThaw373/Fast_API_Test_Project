@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useConfirm } from "@/components/confirm-dialog";
@@ -34,6 +34,7 @@ export function CustomFieldsSection({
 	chapters,
 	onChanged,
 	layoutEditing = false,
+	revealKey,
 	onAddField,
 	onEditField,
 	onRemoveField,
@@ -46,6 +47,7 @@ export function CustomFieldsSection({
 	chapters: { id: string; chapter_number: number }[];
 	onChanged: () => Promise<void> | void;
 	layoutEditing?: boolean;
+	revealKey?: string | null;
 	onAddField?: () => void;
 	onEditField?: (field: WikiFieldDefinition) => void;
 	onRemoveField?: (field: WikiFieldDefinition) => void;
@@ -55,11 +57,24 @@ export function CustomFieldsSection({
 	const [editing, setEditing] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState<string | null>(null);
-
-	if (!fields.length && !layoutEditing) return null;
 	const filled = fields.filter((field) => Boolean(latestFact(facts, field.key)));
 	const shownFields = layoutEditing ? fields : filled;
 	const hasEmpty = filled.length < fields.length;
+
+	useEffect(() => {
+		if (!revealKey) return;
+		const row = document.getElementById(`wiki-field-${revealKey}`);
+		if (!row) return;
+		row.scrollIntoView({ behavior: "smooth", block: "center" });
+		row.classList.add("is-revealed");
+		const timer = window.setTimeout(() => row.classList.remove("is-revealed"), 2400);
+		return () => {
+			window.clearTimeout(timer);
+			row.classList.remove("is-revealed");
+		};
+	}, [revealKey, shownFields.length]);
+
+	if (!fields.length && !layoutEditing) return null;
 
 	function start(key: string, fact?: EntityFact) {
 		setEditing(key);
@@ -146,7 +161,7 @@ export function CustomFieldsSection({
 					const chapter = fact?.chapter_id ? chapters.find((item) => item.id === fact.chapter_id) : undefined;
 					const isEditing = editing === field.key;
 					return (
-						<div className="wiki-field-row" key={field.key}>
+						<div id={`wiki-field-${field.key}`} className="wiki-field-row" key={field.key}>
 							<dt title={field.hint}>
 								<span className="wiki-field-label">{field.label}{field.hint && <small>{field.hint}</small>}</span>
 								{layoutEditing && (

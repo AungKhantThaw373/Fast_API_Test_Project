@@ -19,6 +19,7 @@ export function AppShell({
 	user,
 	showBottomNav = true,
 	rail,
+	aside,
 	lockPage = false,
 	children,
 }: {
@@ -26,6 +27,7 @@ export function AppShell({
 	user?: string | null;
 	showBottomNav?: boolean;
 	rail?: React.ReactNode;
+	aside?: React.ReactNode;
 	lockPage?: boolean;
 	children: React.ReactNode;
 }) {
@@ -37,7 +39,7 @@ export function AppShell({
 	}
 
 	return (
-		<div className={`app-frame${lockPage ? " app-frame-locked" : ""}`}>
+		<div className={`app-frame${lockPage ? " app-frame-locked" : ""}${aside ? " app-frame-with-aside" : ""}`}>
 			<aside className="app-rail" aria-label="Workspace">
 				<Link className="app-rail-brand" href="/dashboard">
 					<span className="app-rail-mark" aria-hidden="true">s</span>
@@ -70,6 +72,7 @@ export function AppShell({
 				</header>
 				{children}
 			</div>
+			{aside && <aside className="app-aside">{aside}</aside>}
 			{showBottomNav && (
 				<nav className="app-bottom-nav" aria-label="Workspace">
 					{NAV.map((item) => (

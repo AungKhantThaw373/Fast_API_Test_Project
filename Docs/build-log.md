@@ -1047,11 +1047,12 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
 
 - The full story wiki now uses the same dark dashboard rail as the rest of the
   app. Workspace navigation stays at the top; the story title, Format control,
-  wiki links, filters, saved views, and New entry live in an independently
-  scrollable middle area; the account and theme toggle stay at the bottom. The
-  page shell is locked to the viewport, so the rail cannot scroll past the
-  article into blank space. Mobile keeps a compact story header and collapses
-  filters behind one button.
+  and wiki links live in an independently scrollable middle area; the account and
+  theme toggle stay at the bottom. On the index, search, filters, saved views,
+  and New entry move to a separate right-hand panel, so the left rail stays
+  navigation-only. The page shell is locked to the viewport, so the rail, article,
+  and right panel cannot scroll past each other into blank space. Mobile keeps a
+  compact story header and collapses filters behind one button.
 - Entry pages are flat article sections instead of bordered cards. Relationships
   are one mixed list with a direction arrow, not Outgoing and Incoming columns.
   Detail fields that have no value do not occupy rows until they are needed, and
@@ -1064,9 +1065,20 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
   re-adding the same field key brings the existing values back.
 - Custom fields remain ordinary facts, so values keep provenance chips, review
   state, and source deep links. The Facts list continues to hide configured
-  field predicates to avoid duplication.
+  field predicates to avoid duplication. Adding a field now writes the saved
+  format straight into the query cache, scrolls the new row into view, and
+  briefly highlights it so the change is visible even when Details is below the
+  fold.
+- The writing desk wiki pane now reads the same story format instead of its old
+  static type map. It uses configured labels, hides disabled summary, aliases,
+  relationships, and threads sections, shows filled custom fields under
+  **Details**, and removes those predicates from **Facts**. Relationships are one
+  mixed list with a direction arrow there too.
 - Verification: **61 Vitest tests** and **22** production-build Playwright
   checks pass; `tsc`, lint, and `next build` are clean. The browser pass covers
   the dashboard rail, viewport lock, independent rail scrolling, fixed theme
   footer, direct card hide/restore, add/edit/remove field with value retention,
   the single relationship list, and mobile filter collapse without overflow.
+  Additional browser checks confirmed the right-hand search panel, the new-field
+  scroll/highlight, and the desk pane hiding summary, aliases, relationships, and
+  threads when those sections are switched off.

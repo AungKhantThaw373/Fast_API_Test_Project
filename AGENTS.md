@@ -114,9 +114,11 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   entries or facts. Unknown types fall back to the full layout, and backups,
   extraction, custom fields, and provenance all read the same format.
 - The full story wiki uses one dashboard-style dark rail: workspace navigation,
-  story controls and filters in a scrollable middle area, and the account/theme
-  footer at the bottom. The page is locked to the viewport, so the rail and the
-  article scroll independently. Mobile keeps the compact story header and a
+  story title, Format, coverage, and wiki links in a scrollable middle area, and
+  the account/theme footer at the bottom. On the index, search, filters, saved
+  views, and New entry sit in a separate right-hand panel, so the left rail stays
+  navigation-only. The page is locked to the viewport, so the rail, article, and
+  right panel scroll independently. Mobile keeps the compact story header and a
   collapsible filter block.
 - Entry pages read as a flat article, not stacked cards. **Customise page** shows
   every card as a direct on/off chip, exposes **Add field**, and allows renaming
@@ -124,6 +126,12 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   field never deletes facts or relationships. Empty detail fields collapse until
   needed, relationships are one mixed list with a direction arrow (no Outgoing/
   Incoming columns), and the index is a flat separator list rather than cards.
+  A newly added field scrolls into view and flashes, and the saved format is
+  written straight into the query cache so the page updates immediately.
+- The writing desk wiki pane reads the same story format: it uses configured type
+  labels, hides disabled aliases, summary, relationships, and threads sections,
+  shows filled custom fields under **Details**, and removes field predicates from
+  **Facts** so hidden fields cannot reappear there.
 - AI spend is recorded, not budget-gated. The monthly budget input, `402` guard,
   `budget_usd`/`remaining_usd` response fields, and `Story.monthly_ai_budget`
   API field are gone. The legacy DB column and backup schema remain only so old

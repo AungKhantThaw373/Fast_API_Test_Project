@@ -601,6 +601,23 @@ a { color: inherit; text-decoration: none; }
 .wiki-keys-hint { margin: 6px 0 0; color: #9a9b92; font-size: 12px; }
 .wiki-keys-hint kbd { display: inline-block; min-width: 16px; padding: 1px 4px; border: 1px solid #e2e0d7; border-radius: 3px; background: #fbfaf6; font-family: inherit; font-size: 12px; text-align: center; }
 .wiki-main { min-width: 0; padding: 30px clamp(18px, 3vw, 42px) 60px; }
+.wiki-tools { display: grid; align-content: start; gap: 14px; min-height: 100%; padding: 28px 20px 24px; }
+.wiki-tools-head { display: grid; gap: 4px; margin-bottom: 2px; }
+.wiki-tools-head span { color: var(--sr-muted); font-size: 10px; font-weight: 600; letter-spacing: .12em; }
+.wiki-tools-head strong { color: var(--sr-ink); font-family: var(--sr-serif); font-size: 23px; font-weight: 400; letter-spacing: -.02em; }
+.wiki-tools .wiki-search input { width: 100%; height: 40px; border: 1px solid var(--sr-border-strong); border-radius: 7px; padding: 0 11px; background: var(--sr-paper); color: var(--sr-ink); font-size: 12.5px; }
+.wiki-tools-filters { display: grid; gap: 10px; }
+.wiki-tools .wiki-select { gap: 5px; color: var(--sr-muted); font-size: 11px; }
+.wiki-tools .wiki-select select { width: 100%; height: 36px; border: 1px solid var(--sr-border-strong); border-radius: 6px; padding: 0 8px; background: var(--sr-paper); color: var(--sr-ink); font-size: 12.5px; }
+.wiki-tools .wiki-result-count { padding-top: 0; color: var(--sr-muted); font-size: 11.5px; }
+.wiki-tools .saved-views { margin: 2px 0 0; }
+.wiki-tools .saved-views-head { color: var(--sr-muted); font-size: 10.5px; letter-spacing: .1em; }
+.wiki-tools .saved-views-hint { color: var(--sr-muted); font-size: 11.5px; }
+.wiki-tools .saved-view-apply { color: var(--sr-ink); font-size: 12.5px; }
+.wiki-tools .saved-view-apply:hover { background: var(--sr-sage); color: var(--sr-moss-deep); }
+.wiki-tools .wiki-new-button { min-height: 40px; }
+.wiki-tools .story-rail-keys { margin: 0; color: var(--sr-muted); font-size: 11px; }
+.wiki-tools .story-rail-keys kbd { padding: 1px 4px; border: 1px solid var(--sr-border); border-radius: 3px; background: var(--sr-paper); font-size: 10.5px; }
 .wiki-page { width: min(100%, 940px); }
 .wiki-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .wiki-page-head h1 { margin: 8px 0 0; font-family: Georgia, serif; font-size: 33px; font-weight: 400; letter-spacing: -1px; }
@@ -1196,6 +1213,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* Shared workspace shell */
 .app-frame { min-height: 100vh; display: grid; grid-template-columns: 236px minmax(0, 1fr); background: var(--sr-canvas); }
+.app-frame-with-aside { grid-template-columns: 236px minmax(0, 1fr) 296px; }
 .app-rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow-y: auto; padding: 28px 16px 20px; background: var(--sr-rail); color: #e2e8f0; }
 .app-rail-brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
 .app-rail-brand strong { display: block; color: #f7f0df; font-family: var(--sr-serif); font-size: 21px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
@@ -1216,6 +1234,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .app-rail-signout { justify-self: start; min-height: 34px; padding: 0; border: 0; background: transparent; color: #9eab99; cursor: pointer; font-size: 11.5px; }
 .app-rail-signout:hover { color: #f3c8b8; }
 .app-main { min-width: 0; }
+.app-aside { min-width: 0; border-left: 1px solid var(--sr-border); background: var(--sr-surface); }
 
 /* Full-wiki rail: the dashboard sidebar with the story controls folded in. */
 .app-frame-locked { height: 100vh; min-height: 0; overflow: hidden; }
@@ -1259,6 +1278,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .app-rail .wiki-new-button { min-height: 38px; margin-top: 2px; }
 .app-frame-locked .app-rail-story { flex: 1 1 auto; overflow-y: auto; padding-right: 2px; }
 .app-frame-locked .app-rail-foot { flex: none; background: var(--sr-rail); }
+.app-frame-locked .app-aside { height: 100vh; overflow-y: auto; }
 .wiki-mobile-controls { display: none; }
 .app-mobile-header, .app-bottom-nav { display: none; }
 /* Library, files, settings, diagnostics */
@@ -1472,8 +1492,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .auth-form input { height: 44px; border-color: var(--sr-border-strong); border-radius: 8px; background: var(--sr-paper); font-size: 14px; }
 
 /* Small screens: the rail becomes a top bar and a bottom tab bar. */
+@media (max-width: 1120px) {
+	.app-frame-with-aside { grid-template-columns: 236px minmax(0, 1fr) 260px; }
+	.wiki-tools { padding: 24px 16px 20px; }
+	.wiki-page-head { flex-wrap: wrap; }
+}
+
 @media (max-width: 880px) {
 	.app-frame { display: block; }
+	.app-aside { display: none; }
 	.app-rail { display: none; }
 	.app-mobile-header { position: sticky; z-index: 30; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 58px; padding: 0 18px; border-bottom: 1px solid rgba(70,65,50,.14); background: rgba(232,226,212,.92); backdrop-filter: blur(14px); }
 	.app-mobile-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--sr-ink); font-family: var(--sr-serif); font-size: 20px; letter-spacing: -.03em; }
@@ -2716,7 +2743,8 @@ html[data-theme="dark"] [data-sonner-toaster] [data-sonner-toast] [data-close-bu
 .fact-actions { gap: 2px; }
 .fact-actions .text-button { font-size: 11.5px; }
 .wiki-field-list { border-top: 1px solid var(--sr-border); }
-.wiki-field-row { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--sr-border); }
+.wiki-field-row { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--sr-border); scroll-margin-top: 120px; transition: background-color .25s ease; }
+.wiki-field-row.is-revealed { background: var(--sr-sage); }
 .wiki-field-row:first-child { border-top: 0; padding-top: 8px; }
 .wiki-field-row dt { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; color: var(--sr-muted); font-size: 12px; font-weight: 600; }
 .wiki-field-label { display: grid; gap: 1px; min-width: 0; }

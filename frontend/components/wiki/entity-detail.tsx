@@ -61,6 +61,7 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 	const [layoutEditing, setLayoutEditing] = useState(false);
 	const [layoutSaving, setLayoutSaving] = useState(false);
 	const [fieldDialog, setFieldDialog] = useState<{ field: WikiFieldDefinition | null } | null>(null);
+	const [revealFieldKey, setRevealFieldKey] = useState<string | null>(null);
 
 	const linkedThreads = useMemo(() => {
 		const list = threads.data ?? [];
@@ -287,7 +288,8 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 		next.types[index] = nextType;
 		setLayoutSaving(true);
 		try {
-			await api.updateWikiFormat(storyId, next);
+			const saved = await api.updateWikiFormat(storyId, next);
+			queryClient.setQueryData(qk.wikiFormat(storyId), saved);
 			await queryClient.invalidateQueries({ queryKey: qk.wikiFormat(storyId) });
 		} finally {
 			setLayoutSaving(false);
@@ -316,6 +318,7 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 		try {
 			await writeType({ ...typeConfig, fields });
 			setFieldDialog(null);
+			if (!existing) setRevealFieldKey(field.key);
 			toast.success(existing ? "Field updated." : "Field added.");
 		} catch (cause) {
 			toast.error(cause instanceof Error ? cause.message : "That field could not be saved.");
@@ -582,6 +585,7 @@ export function EntityDetail({ storyId, entityId }: { storyId: string; entityId:
 					chapters={(story.data?.chapters ?? []).map((chapter) => ({ id: chapter.id, chapter_number: chapter.chapter_number }))}
 					onChanged={() => invalidateEntity(entityId)}
 					layoutEditing={layoutEditing}
+					revealKey={revealFieldKey}
 					onAddField={() => setFieldDialog({ field: null })}
 					onEditField={(field) => setFieldDialog({ field })}
 					onRemoveField={(field) => void removeFieldDefinition(field)}
