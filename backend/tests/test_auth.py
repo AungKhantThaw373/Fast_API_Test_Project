@@ -43,6 +43,22 @@ async def test_short_password_is_rejected(client):
     assert response.status_code == 422
 
 
+async def test_signup_honeypot_does_not_create_an_account(client):
+    response = await client.post(
+        "/register",
+        json={
+            "username": "bot",
+            "email": "bot@example.com",
+            "password": PASSWORD,
+            "company_website": "https://spam.example",
+        },
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Registration could not be completed."
+    # The address is still free, so no account was written.
+    assert (await register(client, "writer", "writer@example.com")).status_code == 201
+
+
 async def test_unauthenticated_requests_are_rejected(client):
     assert (await client.get("/me")).status_code == 401
     assert (await client.get("/stories")).status_code == 401

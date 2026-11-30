@@ -8,17 +8,44 @@ const backendOrigin = (process.env.BACKEND_API_URL ?? "http://127.0.0.1:8000").r
 // the scan had already been saved.
 const backendProxyTimeoutMs = Number(process.env.BACKEND_PROXY_TIMEOUT_MS ?? "") || 150_000;
 
+// The App Router injects inline bootstrap/hydration scripts, so a nonce would
+// require middleware on every request. A production policy can still forbid
+// external scripts, objects, framing, and form posts while allowing the
+// framework's inline styles and scripts. Development adds HMR's eval and
+// websocket allowances and reports violations without blocking local work.
+const productionCsp = [
+	"default-src 'self'",
+	"base-uri 'self'",
+	"object-src 'none'",
+	"frame-ancestors 'none'",
+	"frame-src 'none'",
+	"form-action 'self'",
+	"img-src 'self' data: blob:",
+	"font-src 'self' data:",
+	"style-src 'self' 'unsafe-inline'",
+	"script-src 'self' 'unsafe-inline'",
+	"script-src-attr 'none'",
+	"connect-src 'self'",
+	"worker-src 'self' blob:",
+	"manifest-src 'self'",
+].join("; ");
+const developmentCsp = productionCsp
+	.replace("script-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'unsafe-eval'")
+	.replace("connect-src 'self'", "connect-src 'self' ws: wss:");
+
 const securityHeaders = [
 	{ key: "X-Content-Type-Options", value: "nosniff" },
 	{ key: "X-Frame-Options", value: "DENY" },
 	{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 	{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-	{
-		// Report-only until the App Router markup gets a nonce. The policy is
-		// already enforced on API responses, where it matters most.
-		key: "Content-Security-Policy-Report-Only",
-		value: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-	},
+	{ key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+	{ key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+	...(process.env.NODE_ENV === "production"
+		? [
+			{ key: "Content-Security-Policy", value: productionCsp },
+			{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+		]
+		: [{ key: "Content-Security-Policy-Report-Only", value: developmentCsp }]),
 ];
 
 const nextConfig: NextConfig = {

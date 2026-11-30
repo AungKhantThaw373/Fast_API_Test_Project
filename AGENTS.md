@@ -12,7 +12,8 @@ Read this first, then `Docs/build-log.md` for the chronological record.
 | Backend | `backend/` — FastAPI + SQLAlchemy 2 async + Alembic + pgvector |
 | Frontend | `frontend/` — Next 16, React 19, npm |
 | Database | Native PostgreSQL 18 on `127.0.0.1:5432`, databases `stillroom` and `stillroom_test`, password `death373` (`backend/.env`) |
-| Docs | `Docs/` (tracked; `Jupyter/`, `data/` are not) |
+| Docs | `Docs/` (tracked; `Jupyter/`, `data/` are not). Start at `Docs/README.md`. |
+| RAG guide | `Docs/rag.md` — canonical pipeline, evaluation, performance, open work |
 
 ## Commands
 
@@ -26,12 +27,15 @@ cd frontend && npm ci
 make dev-backend      # uvicorn app.app:app --reload --port 8000
 make dev-frontend     # next dev on :3000
 make worker           # durable job worker (long AI work); run exactly one
-make test             # backend pytest (252 tests)
-make test-frontend    # vitest (60 tests)
+make test             # backend pytest (263 tests)
+make test-frontend    # vitest (65 tests)
+make qa-wiki-format   # 23 story-wiki format/section/provenance checks
 make qa-phase6        # 8 Playwright local-AI checks
 make qa-phase7        # 8 Playwright writing/export/accessibility suites (85 checks)
 make qa-phase8        # 15 diagnostics/account-data checks
 make qa-storage       # 10 storage/retention checks
+make qa-readiness     # 26 production shell/header/legal/a11y checks
+make qa-outage        # 12 outage/retry/chapter failure checks
 make lint typecheck   # ruff + eslint, pyright + tsc
 ./scripts/backup.sh   # pg_dump, no Docker
 ./scripts/verify-backup.sh backups/<dump>  # restore into a throwaway DB
@@ -69,14 +73,16 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   API, canon notes in the continuity prompt, and a compatibility `/bible` view
   that also routes the old UI's writes to entities.
 - **Phase 5 complete** (`Docs/phase-5-acceptance.md`): sentence-aware chunks,
-  hybrid vector/lexical/name retrieval, entity-first context, an evaluation
-  harness, the embedding bake-off, and find-in-story. The end-to-end p95 target
-  at 10k chunks stays open and is documented rather than hidden.
+  hybrid vector/lexical/name retrieval, an entity-context helper, an evaluation
+  harness, the embedding bake-off, and find-in-story. The entity-context helper
+  is tested but not wired into Ask or the continuity judge. The end-to-end p95
+  target at 10k chunks stays open and is documented rather than hidden.
 - **Phase 6 complete** (`Docs/phase-6-acceptance.md`): Ollama structured output
   with no cloud key, incremental scene extraction, deterministic continuity
   rules, per-scene evidence, durable scan jobs with progress/cancel, an AI usage
-  ledger and monthly budget, and cited ask-your-story. 178 backend tests, 31
-  frontend tests, and 8 Playwright checks in `frontend/scripts/phase6-qa.mjs`.
+  ledger (the monthly budget guard was later removed), and cited ask-your-story.
+  178 backend tests, 31 frontend tests, and 8 Playwright checks in
+  `frontend/scripts/phase6-qa.mjs`.
 - **Phase 7 complete** (`Docs/phase-7-acceptance.md`): CodeMirror 6 with inline
   canon marks and findings, command-palette actions and recents, a read-only
   style/line-edit panel, cited chapter and arc recaps, the four-column thread
@@ -96,15 +102,75 @@ make lint typecheck   # ruff + eslint, pyright + tsc
   runbook/privacy/limitations docs. Release drills passed on a fresh database,
   a real scale backup, all exports, and a measured 30-minute mixed soak. The
   fixture is synthetic and the longest soak is 30 minutes, not 24 hours.
-- Backend: 252 tests pass, ruff and pyright clean, pip-audit clean.
+- Backend: 263 tests pass, ruff and pyright clean, pip-audit clean.
 - The separate draft-file library page and its upload/manage API are retired.
   Existing uploads stay in PostgreSQL and are still included in account export;
   no `/editing` page or endpoints are served.
-- Frontend: lint, `tsc --noEmit`, `next build`, 60 vitest tests, and npm audit
+- The library and writing desk were tightened: dashboard cards have no cover
+  numbering and keep Wiki/Rename/Collection/Delete visible; chapters reorder by
+  drag (or `Alt+Up/Down`) with no arrow buttons; arcs rename inline; loose
+  chapters are grouped under **Unnamed**; **Full wiki** opens the whole story
+  wiki from the desk, and that top-bar button is the only entry point (the old
+  story-menu duplicate is gone).
+- Each story owns its wiki shape in `stories.wiki_format`: editable entry types,
+  section headlines, and fields under them. A field can hold any number of
+  values. Section labels, field labels, hints, and values are all AI-readable. The
+  default is only a starting skeleton; removing a type, section, or field never
+  deletes entries or facts. Unknown types fall back to the full layout, and
+  backups, extraction, field values, and provenance all read the same format.
+- Configured section fields are repeatable: extraction and auto-accept keep
+  differing values instead of superseding one. Unconfigured predicates keep the
+  older single-value conflict flow.
+- The full story wiki uses one dashboard-style dark rail: workspace navigation,
+  story title, Format, coverage, and wiki links in a scrollable middle area, and
+  the account/theme footer at the bottom. On the index, search, filters, saved
+  views, and New entry sit in a separate right-hand panel, so the left rail stays
+  navigation-only. The page is locked to the viewport, so the rail, article, and
+  right panel scroll independently. Mobile keeps the compact story header and a
+  collapsible filter block.
+- Entry pages read as a flat article, not stacked cards. **Customise page** exposes
+  each standard card as an on/off chip and lets the writer add, rename, or remove
+  sections and the fields inside them. Each value has its own Edit/Remove control,
+  and **Add value** keeps several entries in one field (ages 28 and 29). The key
+  is fixed when a field or section is created, so renaming preserves values;
+  removing a section or field hides it but never deletes facts or relationships.
+  Empty fields and sections collapse in read mode and appear when customising.
+  Appearances is always shown, relationships are one mixed list with a direction
+  arrow (no Outgoing/Incoming columns), and the index is a flat separator list
+  rather than cards. A newly added field scrolls into view and flashes, and the
+  saved format is written straight into the query cache so the page updates
+  immediately.
+- The writing desk wiki pane reads the same story format: it uses configured type
+  labels, hides disabled aliases, summary, relationships, and threads sections,
+  and prints every configured section heading with all active values for each
+  field. There is no separate Details or Facts card on either the page or the desk.
+- AI spend is recorded, not budget-gated. The monthly budget input, `402` guard,
+  `budget_usd`/`remaining_usd` response fields, and `Story.monthly_ai_budget`
+  API field are gone. The legacy DB column and backup schema remain only so old
+  backups still restore; usage calls, spend, tokens, and the purpose ledger stay.
+- Frontend: lint, `tsc --noEmit`, `next build`, 65 vitest tests, and npm audit
   clean. Expired sessions redirect once to `/login?next=<page>` and return there
   after sign-in (5 unit tests, 2 browser checks).
 - Browser QA: 8 Phase 7 suites / 85 checks, 15 Phase 8 checks, 10 Phase 9
-  storage checks, and 7 canon-coverage checks against the production build.
+  storage checks, 7 canon-coverage checks, 23 wiki-format checks, 26 readiness
+  checks, and 12 outage checks against the production build.
+- Production-readiness audit (`Docs/readiness-audit.md`): custom 404/500,
+  skip link and one main landmark per page, enforced production CSP/HSTS,
+  private `robots.txt` + noindex, public privacy/accessibility pages, and a
+  sign-up honeypot backed by the registration rate limit. MFA, admin RBAC, a
+  terms contract, proxy-level TLS/DDoS/maintenance, encrypted off-site backups,
+  and an independent WCAG audit remain explicit gaps, not pretend features.
+- Loading states are layout skeletons, not spinner-only screens: library,
+  settings, writing desk, wiki hub, and AI-provider panel each keep their
+  eventual shape. `frontend/components/loading-skeletons.tsx` owns the
+  variants; every region sets `aria-busy`, exposes one visually hidden
+  `role="status"`, and stops its shimmer under `prefers-reduced-motion`.
+- Customer-facing outages: when the API is unreachable, dashboard, settings,
+  writing desk, wiki hub, and diagnostics show `ServiceUnavailable` with retry,
+  not an empty page. A failed chapter switch keeps the current chapter and shows
+  an inline notice. Wiki inbox, threads, entity, and arc pages also retry rather
+  than claim the data is empty or gone. `lib/api.ts` exposes
+  `isNetworkError`/`isServiceUnavailable` and withholds raw 5xx details.
 - CI workflow is committed but has never run on GitHub. Docker is not installed
   here, so the Compose stack has not been built or run.
 
@@ -128,7 +194,7 @@ make lint typecheck   # ruff + eslint, pyright + tsc
 6. **Retrieval p95 at 10k** - the Phase 5 target was measured before HNSW at
    437 ms. Search at 6,600 chunks is p95 191.2 ms when idle and 700.7 ms in the
    30-minute soak; remeasure the 10k set with HNSW before treating either number
-   as current. See `Docs/retrieval.md`.
+   as current. See `Docs/rag.md` for the pipeline and open-work checklist.
 
 ## Gotchas that cost time
 

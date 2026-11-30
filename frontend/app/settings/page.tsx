@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { api, type AuditEvent, type AuthSession, type CurrentUser } from '@/lib/api';
+import { api, isServiceUnavailable, type AuditEvent, type AuthSession, type CurrentUser } from '@/lib/api';
 import { isUnauthorized } from '@/lib/auth-redirect';
 import { AIProviderSettingsForm } from '@/components/ai-provider-settings';
 import { AppShell } from '@/components/app-shell';
+import { SettingsSkeleton } from '@/components/loading-skeletons';
+import { ServiceUnavailable } from '@/components/service-unavailable';
 
 type SettingsSection = 'profile' | 'ai' | 'security' | 'sessions' | 'data' | 'activity';
 
@@ -85,7 +87,7 @@ function SettingsPanel({
 
 export default function GeneralSettingsPage() {
 	return (
-		<Suspense fallback={<main className="quiet-loading"><span className="loading-mark" /><p>Opening settings…</p></main>}>
+		<Suspense fallback={<SettingsSkeleton />}>
 			<SettingsInner />
 		</Suspense>
 	);
@@ -99,8 +101,12 @@ function SettingsInner() {
 	const [section, setSection] = useState<SettingsSection>(() => sectionFrom(searchParams.get('section')));
 	const [user, setUser] = useState<CurrentUser | null>(null);
 	const [sessions, setSessions] = useState<AuthSession[]>([]);
+	const [sessionsError, setSessionsError] = useState('');
 	const [audit, setAudit] = useState<AuditEvent[]>([]);
+	const [auditError, setAuditError] = useState('');
 	const [loading, setLoading] = useState(true);
+	const [loadFailure, setLoadFailure] = useState<{ message: string; unavailable: boolean } | null>(null);
+	const [reloadKey, setReloadKey] = useState(0);
 	const [currentPassword, setCurrentPassword] = useState('');
 	const [newPassword, setNewPassword] = useState('');
 	const [confirmPassword, setConfirmPassword] = useState('');
@@ -117,11 +123,27 @@ function SettingsInner() {
 		api.me().then((account) => { if (active) setUser(account); }).catch((cause: unknown) => {
 			if (!active) return;
 			if (isUnauthorized(cause)) return;
+			setLoadFailure({
+				message: cause instanceof Error ? cause.message : 'Your account details could not be loaded.',
+				unavailable: isServiceUnavailable(cause),
+			});
 		}).finally(() => { if (active) setLoading(false); });
-		api.sessions().then((rows) => { if (active) setSessions(rows); }).catch(() => undefined);
-		api.auditEvents().then((rows) => { if (active) setAudit(rows); }).catch(() => undefined);
+		api.sessions().then((rows) => {
+			if (!active) return;
+			setSessions(rows);
+			setSessionsError('');
+		}).catch((cause: unknown) => {
+			if (active) setSessionsError(cause instanceof Error ? cause.message : 'Your active sessions could not be loaded.');
+		});
+		api.auditEvents().then((rows) => {
+			if (!active) return;
+			setAudit(rows);
+			setAuditError('');
+		}).catch((cause: unknown) => {
+			if (active) setAuditError(cause instanceof Error ? cause.message : 'Recent account activity could not be loaded.');
+		});
 		return () => { active = false; };
-	}, [router]);
+	}, [router, reloadKey]);
 
 	function chooseSection(next: SettingsSection) {
 		setSection(next);
@@ -189,13 +211,26 @@ function SettingsInner() {
 		}
 	}
 
-	if (loading) return <main className="quiet-loading"><span className="loading-mark" /><p>Opening settings…</p></main>;
+	if (loading) return <SettingsSkeleton />;
+	if (loadFailure) {
+		return <ServiceUnavailable
+			title={loadFailure.unavailable ? "Stillroom can't reach its server." : "Stillroom couldn't open your settings."}
+			description={loadFailure.unavailable
+				? "Your account details couldn't be loaded because the connection to the server failed. This is usually temporary."
+				: loadFailure.message}
+			onRetry={() => {
+				setLoadFailure(null);
+				setLoading(true);
+				setReloadKey((value) => value + 1);
+			}}
+		/>;
+	}
 
 	const backHref = storyId ? `/stories/${storyId}` : '/dashboard';
 	const backLabel = storyId ? 'Back to the writing desk' : 'Back to the library';
 
 	return <AppShell active="settings" user={user?.username}>
-		<main className="settings-page">
+		<main className="settings-page" id="main-content" tabIndex={-1}>
 			<header className="settings-head">
 				<Link className="settings-back" href={backHref}>← {backLabel}</Link>
 				<div className="eyebrow">YOUR WORKSPACE</div>
@@ -250,13 +285,14 @@ function SettingsInner() {
 						<SettingsPanel id="sessions" eyebrow="SESSIONS" title="Where you are signed in" description="Each row is one browser session. Revoke anything you do not recognise.">
 							{accountNotice && <p className="form-notice" role="status">{accountNotice}</p>}
 							{accountError && <p className="form-error" role="alert">{accountError}</p>}
+							{sessionsError && <p className="form-error" role="alert">{sessionsError}</p>}
 							<ul className="settings-session-list">
 								{sessions.map((session) => <li key={session.id}>
 									<div><strong>{deviceName(session.user_agent)} {session.current && <span className="settings-chip">This device</span>}</strong><span>{session.ip || 'Unknown address'} · signed in {shortDate(session.created_at)} · last seen {shortDate(session.last_seen_at)}</span></div>
 									<button className="quiet-button" onClick={() => void revoke(session)}>{session.current ? 'Sign out' : 'Revoke'}</button>
 								</li>)}
 							</ul>
-							{sessions.length === 0 && <p className="settings-note">No active sessions were returned.</p>}
+							{sessions.length === 0 && !sessionsError && <p className="settings-note">No active sessions were returned.</p>}
 							<div className="settings-actions"><button className="quiet-button" onClick={() => void revokeEverywhere()}>Sign out everywhere</button></div>
 						</SettingsPanel>
 					)}
@@ -265,6 +301,7 @@ function SettingsInner() {
 							<SettingsPanel id="data" eyebrow="YOUR DATA" title="Take it with you" description="Download every story, chapter, wiki entry, draft file, and preference in one archive. Provider API keys are never included.">
 								<div className="settings-actions"><a className="button button-primary" href={api.accountExportUrl} download>Export all my data (.zip)</a></div>
 								<p className="settings-note">Deleted stories and chapters wait in the trash for 30 days. Deleting your account removes everything immediately, including that trash; the export above is the only copy you keep.</p>
+								<p className="settings-note">Read <Link href="/privacy">how Stillroom handles your data</Link> or the <Link href="/accessibility">accessibility statement</Link>.</p>
 							</SettingsPanel>
 							<SettingsPanel id="delete-account" eyebrow="DANGER ZONE" title="Delete this account" description="This removes your account and every story, chapter, wiki entry, upload, session, and setting. It cannot be undone and is not limited to the trash." danger>
 								<form className="account-form settings-form" onSubmit={deleteAccount}>
@@ -278,6 +315,7 @@ function SettingsInner() {
 					)}
 					{section === 'activity' && (
 						<SettingsPanel id="activity" eyebrow="ACTIVITY" title="Recent account changes" description="The last few sensitive actions on this account. Each entry keeps only a short description, an address, and a time; story prose is never written to this log.">
+							{auditError && <p className="form-error" role="alert">{auditError}</p>}
 							<ul className="settings-audit-list">
 								{audit.map((event) => <li key={event.id}>
 									<div><strong>{ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ')}</strong>
@@ -285,7 +323,7 @@ function SettingsInner() {
 										<span>{shortDate(event.created_at)} · {event.ip || 'unknown address'}</span></div>
 								</li>)}
 							</ul>
-							{audit.length === 0 && <p className="settings-note">No activity has been recorded yet.</p>}
+							{audit.length === 0 && !auditError && <p className="settings-note">No activity has been recorded yet.</p>}
 						</SettingsPanel>
 					)}
 					<footer className="settings-foot"><span>Stillroom keeps the details. The story stays yours.</span><Link href={backHref}>{backLabel} →</Link></footer>

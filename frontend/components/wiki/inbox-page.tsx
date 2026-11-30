@@ -227,6 +227,12 @@ export function InboxPage({ storyId }: { storyId: string }) {
 
 			{inbox.isPending ? (
 				<p className="wiki-quiet">Collecting what needs a decision…</p>
+			) : inbox.error ? (
+				<div className="wiki-empty" role="alert">
+					<h2>The review inbox could not load.</h2>
+					<p>{inbox.error instanceof Error ? inbox.error.message : "Try again in a moment."}</p>
+					<button className="button button-primary" onClick={() => void inbox.refetch()}>Try again</button>
+				</div>
 			) : !items.length ? (
 				<div className="wiki-empty">
 					<h2>Nothing is waiting.</h2>

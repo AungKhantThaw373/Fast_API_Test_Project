@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, type AIProviderPreset, type AISettings } from '@/lib/api';
 import { isUnauthorized } from '@/lib/auth-redirect';
+import { AISettingsSkeleton } from '@/components/loading-skeletons';
 
 const MODEL_HINTS: Record<string, string> = {
 	ollama: 'Local model (for example, qwen3:4b-instruct)',
@@ -121,7 +122,7 @@ export function AIProviderSettingsForm({ showHeading = true }: { showHeading?: b
 		} finally { setSaving(false); }
 	}
 
-	if (loading) return <div className="settings-loading"><span className="loading-mark" /><span>Loading AI settings…</span></div>;
+	if (loading) return <AISettingsSkeleton />;
 
 	return <div className="ai-provider-settings">
 		{showHeading && <div className="ai-provider-heading"><div><div className="eyebrow">MODEL & CONNECTION</div><h2>AI provider</h2></div><span className={current?.api_key_configured ? 'provider-status connected' : 'provider-status'}>{current?.using_server_default ? 'Workspace key' : current?.api_key_configured ? 'Connected' : 'Not connected'}</span></div>}

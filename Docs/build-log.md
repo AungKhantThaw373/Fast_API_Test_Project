@@ -515,6 +515,8 @@ permutations, OneDrive).
   returns 402 with a local-only message; Ollama is always free.
 - `GET /stories/{story_id}/ai-usage` returns this month's totals by purpose; the
   studio shows the panel and lets the writer set the budget.
+- Superseded after Phase 9: the budget input and 402 guard were removed. The
+  usage ledger, month totals, and per-purpose breakdown remain.
 - `external_analysis_enabled` (default false) is the per-story confirmation for
   provider-backed checks; enabling it in the Notes tab is the explicit opt-in.
 
@@ -974,3 +976,269 @@ Phase 8 was interrupted in one working tree and committed afterwards by task. Th
 - Verification: backend **252 tests pass**, frontend Vitest **60/60**, `tsc`,
   lint, `next build`, `ruff`, and `pyright` clean; production-build check
   confirms `/editing` is a 404 and the workspace has no Files entry.
+
+### Clearer library, draggable chapters, and usage-only AI
+
+- Dashboard cards no longer number the cover or the workspace rail. Cover art is
+  still deterministic per story, but the visual index is gone.
+- Wiki, Rename, Collection, and Delete stay visible on every story card instead
+  of appearing only on hover. Delete was especially easy to miss on touch and
+  keyboard use. The actions are a labelled group, and the delete confirmation is
+  the Radix alert dialog.
+- Chapters reorder by dragging. Drop a chapter on another to place it before or
+  after and adopt that chapter's arc; drop it on an arc folder or **Unnamed** to
+  file it. The old up/down buttons are gone. `Alt+Up/Down` still reorders from
+  the keyboard, and the drop position is shown with a line rather than a guess.
+- Arc folders rename inline. Loose chapters use **Unnamed** as their group label
+  instead of the synthesized **Unsorted**; a story with no arcs still shows one
+  unlabelled list. Chapter numbers stay in the rail for orientation.
+- **Full wiki** in the desk top bar opens `/stories/{id}/wiki`. The right-pane
+  Wiki tab remains the quick peek; the full page is now one click away on
+  desktop. The duplicate mobile file-menu link was removed; the top-bar control
+  is the single entry point.
+- Removed the monthly AI budget. The budget input, `402` guard,
+  `budget_usd`/`remaining_usd` fields, and the `Story.monthly_ai_budget` API
+  field are gone. The usage ledger still shows calls, spend, and tokens with a
+  per-purpose breakdown. The database column and backup schema remain only so
+  older backups restore without a migration.
+- Readability pass: higher-contrast rail and muted text, 12 px type floors,
+  dark-mode notices and toasts, a visible card action row, and a dark-mode
+  full-wiki check. The full wiki is no longer styled only for light mode.
+- Verification: backend **250 tests pass**, frontend Vitest **60/60**, `tsc`,
+  lint, `next build`, `ruff`, and `pyright` clean. A production-build
+  Playwright pass covered visible card actions, absent cover numbers, arc rename,
+  drag reorder and cross-group filing, `Alt+Up/Down` reorder, the full-wiki
+  title, dark and light screenshots, mobile overflow, and delete-to-trash.
+
+### Story-shaped wiki format
+
+- Each story now owns a `wiki_format` JSONB column: an ordered list of entry
+  types, section switches (summary, facts, relationships, aliases, appearances,
+  threads), and custom fields. The server fills a default skeleton when the
+  column is missing or malformed, so older stories keep working.
+- `GET/PUT/DELETE /stories/{id}/wiki-format` reads, saves, and restores that
+  format with ownership checks. Backups include it, and restore keeps it.
+- Extraction now receives the story format: the entity-type enum is narrowed to
+  the configured keys, the prompt names each type and field, and relationship
+  extraction skips type pairs whose format disables relationships.
+- The wiki rail has a **Format** editor. Every type, label, description, section,
+  and field is editable; types and fields can be added or removed. Removing a
+  type never deletes entries, and unknown types fall back to the full layout.
+- Entry detail renders only the enabled sections. Custom fields use ordinary
+  facts, so values keep provenance chips, review status, and source links; the
+  Facts list hides those same predicates to avoid duplication.
+- Human-created facts may now omit a chapter (a manual field). AI facts still
+  require a chapter and a quote that appears in it, verified server-side.
+- Removed the duplicate **Open full story wiki** item from the writing desk
+  story menu. The desk top-bar **Full wiki** button is the single entry point.
+  The full wiki uses the global app navigation and the fixed story nav on mobile;
+  the old vertical story links are hidden there, and the filter block collapses
+  behind one **Filters** button so entries stay above the fold.
+- Type labels, filter summaries, saved-view presets, and the headline count all
+  follow the story format instead of the hardcoded defaults. The broken
+  "Waiting for review" entity preset is gone; review lives on its own page.
+- Verification: **257 backend tests**, **61 Vitest tests**, and **22**
+  production-build Playwright checks; Ruff, Pyright, `tsc`, lint, and `next build`
+  clean. The browser pass covers the format dialog, section hiding, custom field
+  save/clear, provenance, the removed duplicate link, and the mobile filter
+  collapse.
+
+### Story wiki rail and direct page control
+
+- The full story wiki now uses the same dark dashboard rail as the rest of the
+  app. Workspace navigation stays at the top; the story title, Format control,
+  and wiki links live in an independently scrollable middle area; the account and
+  theme toggle stay at the bottom. On the index, search, filters, saved views,
+  and New entry move to a separate right-hand panel, so the left rail stays
+  navigation-only. The page shell is locked to the viewport, so the rail, article,
+  and right panel cannot scroll past each other into blank space. Mobile keeps a
+  compact story header and collapses filters behind one button.
+- Entry pages are flat article sections instead of bordered cards. Relationships
+  are one mixed list with a direction arrow, not Outgoing and Incoming columns.
+  Detail fields that have no value do not occupy rows until they are needed, and
+  the index is a separator list rather than a stack of large row cards.
+- **Customise page** exposes structural editing directly on the entry: every
+  card is an on/off chip, and Add field opens a small dialog for label, hint, and
+  a stable fact key. Existing fields can be renamed or removed; their key stays
+  fixed so values remain connected. The Appearances card is fixed on. Removing a card or field never
+  deletes entities, facts, aliases, or relationships; restoring a card or
+  re-adding the same field key brings the existing values back.
+- Custom fields remain ordinary facts, so values keep provenance chips, review
+  state, and source deep links. The Facts list continues to hide configured
+  field predicates to avoid duplication. Adding a field now writes the saved
+  format straight into the query cache, scrolls the new row into view, and
+  briefly highlights it so the change is visible even when Details is below the
+  fold.
+- The writing desk wiki pane now reads the same story format instead of its old
+  static type map. It uses configured labels, hides disabled summary, aliases,
+  relationships, and threads sections, shows filled custom fields under
+  **Details**, and removes those predicates from **Facts**. Relationships are one
+  mixed list with a direction arrow there too.
+- Verification: **61 Vitest tests** and **22** production-build Playwright
+  checks pass; `tsc`, lint, and `next build` are clean. The browser pass covers
+  the dashboard rail, viewport lock, independent rail scrolling, fixed theme
+  footer, direct card hide/restore, add/edit/remove field with value retention,
+  the single relationship list, and mobile filter collapse without overflow.
+  Additional browser checks confirmed the right-hand search panel, the new-field
+  scroll/highlight, and the desk pane hiding summary, aliases, relationships, and
+  threads when those sections are switched off.
+
+### Grouped page sections and repeatable values
+
+- `wiki_format` entry types now order section headlines (`groups`) with fields
+  under each. A field is not limited to one value: Age can hold `28` and `29`
+  at the same time. Section and field keys are generated from their labels on
+  creation and stay fixed afterwards, so renaming a section or field keeps its
+  values attached.
+- The format schema validates 20 sections per type, 40 fields per section, and
+  80 fields per type. Group keys are unique per type and field keys are unique
+  across the whole type. Legacy flat `fields` still load and migrate into one
+  **Profile** section; old clients may keep sending the flat shape.
+- The Format dialog edits sections and nested fields instead of one flat list.
+  The page’s **Customise page** panel adds, renames, and removes sections and
+  the fields inside them. Each value has Edit and Remove; Add value keeps
+  several values under one field. Values remain ordinary `EntityFact` rows with
+  provenance, review status, and source links.
+- Entry pages and the writing desk no longer show separate **Facts** or
+  **Details** cards. Configured fields print under their section headline, and
+  the desk shows every active value for each field under the same headings.
+  Removing a section or field only changes the shape; it never deletes facts.
+- Extraction receives the section and field labels and hints, and is told that
+  a field may hold multiple values. Every configured field predicate is
+  repeatable: extraction creates no `supersedes_id`, and auto-accept no longer
+  blocks a differing value for those predicates. Unconfigured predicates keep
+  the older single-value conflict flow.
+- Verification: **262 backend tests**, **61 Vitest tests**, and **23**
+  production-build Playwright checks; Ruff, Pyright, `tsc`, lint, and `next
+  build` are clean. The browser pass adds grouped section creation, two values
+  in one field, editing a value, removing the field while keeping its facts,
+  the desk section headings, and mobile entry overflow. The full backend suite
+  passed in 303 seconds; the wiki-format suite remains the production-build
+  gate.
+
+## Production-readiness audit
+
+- Audited the app against the full readiness checklist (UX, accessibility,
+  authentication, security, performance, SEO, content/business, monitoring and
+  delivery). `Docs/readiness-audit.md` records every item as present, added,
+  partial, not applicable, or an explicit gap.
+- Added custom 404, route-level 500, and root global-error surfaces. They are
+  keyboard reachable, explain what happened without a stack trace, and offer a
+  retry or a route back to the library.
+- Added one `<main>` landmark to every authenticated surface, a first-tab
+  **Skip to content** link that moves focus into the page, and a distinct label
+  for the compact mobile navigation.
+- Next now enforces a production CSP (external scripts, objects, framing, and
+  form posts blocked), HSTS, `X-Permitted-Cross-Domain-Policies`, and
+  `Cross-Origin-Opener-Policy`. Development keeps the policy report-only with
+  HMR allowances.
+- Added a private-app `robots.txt` (`Disallow: /`), `noindex, nofollow` root
+  metadata, and an app icon. No sitemap or Open Graph cards: this is a private
+  tool, not a public content site.
+- Added public `/privacy` and `/accessibility` pages and linked them from the
+  sign-in screen and Settings. The privacy note covers storage, essential
+  cookies, AI-provider boundaries, export/deletion, and retention; the
+  accessibility statement states the WCAG 2.1 AA target and known limits.
+- Added a sign-up honeypot checked by both the client and `POST /register`,
+  alongside the existing per-IP registration limit. No CAPTCHA or third-party
+  script was added.
+- Added `frontend/scripts/readiness-qa.mjs` (26 production-build checks):
+  robots policy, headers, 404, legal pages, mobile reflow, landmarks, skip link,
+  proxy health, and zero console/CSP errors. `make qa-readiness` runs it.
+- Verification: **263 backend tests**, **61 Vitest tests**, **26 readiness
+  checks**, and **23 wiki-format checks**; Ruff, Pyright, `tsc`, lint, and
+  `next build` are clean. Backend suite passed in 276 seconds.
+
+## Loading skeletons
+
+- Replaced the spinner-only opening states on the library, settings, writing
+  desk, wiki hub, and AI-provider panel with layout skeletons that keep the
+  page's shape while data arrives. The small inline spinner remains only for
+  compact actions.
+- Added `frontend/components/loading-skeletons.tsx` with five matching
+  variants, plus shared shimmer, dark-theme, mobile, and reduced-motion styles
+  in `globals.css`.
+- Skeletons are silent decoration: each loading region sets `aria-busy` and
+  owns one visually hidden `role="status"` message, while the placeholder
+  blocks are `aria-hidden`. No text, focus target, or fake control is exposed.
+- Verification: **61 Vitest tests**, **26 readiness checks**, and **23
+  wiki-format checks** pass; dashboard, settings, studio, and hub skeletons were
+  captured at 1380 px and 375 px with no horizontal overflow, and each exit
+  cleanly into the real content with no console or page errors.
+
+## Customer-facing outage handling
+
+- An unreachable API no longer renders an empty library, blank settings fields,
+  or a bare studio shell. The dashboard, settings, writing desk, wiki hub, and
+  diagnostics now stop at a branded **Stillroom can't reach its server** screen
+  with online/offline context, reassurance that saved work and browser drafts
+  remain, a retry button, and a short “What can I do?” note. The screen uses the
+  same `main` landmark and focus target as the rest of the app.
+- The API client now separates a failed fetch (`status === 0`) from a server
+  error (`5xx`) and exposes `isNetworkError` / `isServiceUnavailable`. Messages
+  read as product copy: “Stillroom couldn't reach its server…”, “Stillroom is
+  having trouble right now…”, and “That was a little too fast…”. Raw 5xx
+  `detail` is withheld, so a database or provider traceback can no longer reach
+  a reader.
+- A failed chapter switch is caught at the transaction boundary. The current
+  chapter stays open and an inline notice explains that it still has unsaved
+  changes or that the next chapter could not be opened. There is no unhandled
+  rejection and no Next.js error overlay.
+- Settings keeps account loading separate from the non-critical session and
+  audit lists. If either list fails, it says so instead of claiming there are no
+  active sessions or no recorded activity. The wiki review inbox, thread board,
+  entity page, and arc page now show a retry state instead of a false empty or
+  “gone” message.
+- Added `frontend/scripts/outage-qa.mjs` / `make qa-outage` (**12 checks**). It
+  aborts `/api/py/**` in the browser rather than stopping the API, so the path
+  is repeatable: dashboard retry, 375 px reflow, chapter preservation and notice,
+  and the review, thread, entity, and arc retry states, with zero page errors.
+- Verification: **65 Vitest tests**, **26 readiness checks**, **12 outage
+  checks**, and **23 wiki-format checks** pass; `tsc`, lint, and `next build` are
+  clean. With the real backend stopped, `/dashboard` showed the outage screen at
+  1280 px and 375 px with zero overflow and no page errors, then recovered after
+  restart.
+
+## Repository cleanup and RAG handoff
+
+- Added a root `README.md` for reviewers: product framing, neutral screenshots,
+  architecture diagram, portable quick start, measured story-memory summary, an
+  honest status table, repository map, test commands, privacy notes, and the
+  missing-license warning.
+- Added `Docs/README.md` as a task-oriented documentation index, and
+  `Docs/rag.md` as the canonical RAG guide: file map, pipeline, data model,
+  chunking, indexing, query path, fusion, cache, entity context, evaluation,
+  performance, tuning, known gaps, and ordered open work.
+- Rewrote `frontend/README.md` and `backend/README.md` to match the current
+  routes and command names, removed the retired Editing-workspace description,
+  and linked the source docs instead of duplicating them.
+- Added current-status banners to `Docs/retrieval.md` and
+  `Docs/phase-5-acceptance.md`; their HNSW decision is historical. Corrected the
+  evaluation test counts and linked the RAG guide from architecture.
+- Reflowed `frontend/components/story-search.tsx` for readability, extracted
+  the status text, and added `type="button"` to citation, chip, clear-filter, and
+  open-result buttons so they cannot submit the Ask form.
+- Reformatted `backend/app/eval/bench_retrieval.py` (tabs to four spaces).
+  Deliberately did **not** run a repo-wide formatter: a large share of backend
+  files differ from Ruff's formatter and a mass rewrite would bury behavioral
+  changes.
+- Added `.editorconfig` and `CONTRIBUTING.md`; expanded
+  `scripts/check_doc_links.py` to cover root Markdown plus the backend and
+  frontend READMEs.
+- Removed ignored runtime clutter from the root, backend, and frontend: logs,
+  the temporary screenshot script, `scratch/`, `Untitled.ipynb`, `codex.md`,
+  editor caches, and `sdsddfsfddfdf`. No tracked file, migration, fixture, or
+  data directory was removed.
+- Corrected an overclaim while reviewing the guide: `Ask` is vector-only today
+  (the eight nearest chunks). `build_entity_context` exists and is tested, but
+  neither hybrid search nor `Ask` calls it, and continuity still uses
+  `retrieve_evidence`. The RAG guide, retrieval notes, README, and module
+  docstring now say that plainly.
+- Verification: **263 backend tests in 323.27 s**, **65 Vitest tests**, ESLint
+  with 0 errors and the same 3 pre-existing warnings, `tsc --noEmit`,
+  `next build`, and **148 local links** all pass. No API path, response
+  shape, migration, or retrieval constant changed.
+- RAG performance is still the open human task: the 10k end-to-end p95 has not
+  been re-measured with HNSW, and the 30-minute soak p95 remains 700.7 ms. The
+  README, `Docs/rag.md`, and the status table all say so rather than describing
+  the target as met.

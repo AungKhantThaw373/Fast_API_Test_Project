@@ -67,8 +67,8 @@ drains. The UI reports indexing state rather than pretending it is complete.
 
 Story Bible extraction and continuity scans follow the same pattern: the API
 creates a durable job, the worker calls the model, and progress is stored on the
-job row. Cloud calls are budgeted per user; a local-only story cannot silently
-spend cloud money.
+job row. Cloud calls are recorded in the usage ledger; a local-only story sends
+nothing to a provider.
 
 ## Retrieval
 
@@ -82,7 +82,9 @@ Story chunk vectors use a global HNSW index (`vector_cosine_ops`, `m=16`,
 `ef_construction=64`). Retrieval sets `hnsw.ef_search=400` and enables relaxed
 iterative scanning so a story filter can still fill the requested result count.
 The index is approximate by design; the measured recall and latency trade-off is
-in [scale-report.md](scale-report.md) and [retrieval.md](retrieval.md).
+in [scale-report.md](scale-report.md). The canonical pipeline, tuning, and open
+work are in [rag.md](rag.md); [retrieval.md](retrieval.md) keeps the Phase 5
+design notes.
 
 Canon extraction is deliberately lazy. Importing or saving text and embeddings is
 immediate; structured extraction runs only when the writer asks for the current

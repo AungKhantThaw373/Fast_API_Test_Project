@@ -56,10 +56,16 @@ export function FactSection({
 	onDelete,
 	busyId,
 	entityNames,
+	hidePredicates = [],
+	onHide,
+	hideDisabled = false,
 }: {
 	storyId: string;
 	entityId: string;
 	entityNames?: Map<string, string>;
+	hidePredicates?: string[];
+	onHide?: () => void;
+	hideDisabled?: boolean;
 	onAdd: () => void;
 	onEdit: (fact: EntityFact) => void;
 	onAccept: (fact: EntityFact) => void;
@@ -68,8 +74,13 @@ export function FactSection({
 	busyId: string;
 }) {
 	const facts = useEntityFacts(entityId);
-	const groups = useMemo(() => groupFacts(facts.data ?? []), [facts.data]);
-	const proposed = (facts.data ?? []).filter((fact) => fact.status === "proposed").length;
+	const hidden = useMemo(() => new Set(hidePredicates), [hidePredicates]);
+	const visibleFacts = useMemo(
+		() => (facts.data ?? []).filter((fact) => !hidden.has(fact.predicate)),
+		[facts.data, hidden],
+	);
+	const groups = useMemo(() => groupFacts(visibleFacts), [visibleFacts]);
+	const proposed = visibleFacts.filter((fact) => fact.status === "proposed").length;
 
 	return (
 		<section className="wiki-detail-section" aria-labelledby="facts-heading">
@@ -77,6 +88,9 @@ export function FactSection({
 				<h2 id="facts-heading">Facts</h2>
 				<div className="wiki-section-actions">
 					{proposed > 0 && <span className="wiki-pending-chip">{proposed} proposed</span>}
+					{onHide && (
+						<button className="text-button subtle" disabled={hideDisabled} onClick={onHide}>Hide</button>
+					)}
 					<button className="text-button" onClick={onAdd}>
 						Add fact
 					</button>

@@ -1,4 +1,4 @@
-.PHONY: dev-backend dev-frontend worker worker-once perf test test-frontend qa-wiki qa-phase6 qa-phase7 qa-phase8 qa-storage seed-wiki lint typecheck migrate backup install
+.PHONY: dev-backend dev-frontend worker worker-once perf test test-frontend qa-wiki qa-wiki-format qa-phase6 qa-phase7 qa-phase8 qa-storage qa-readiness qa-outage seed-wiki lint typecheck migrate backup install
 
 install:
 	cd backend && uv sync
@@ -32,6 +32,10 @@ test-frontend:
 qa-wiki:
 	cd frontend && node scripts/wiki-qa.mjs
 
+# Story-shaped wiki format, sections, custom fields, and provenance.
+qa-wiki-format:
+	cd frontend && node scripts/wiki-format-qa.mjs
+
 # Phase 6 local-AI flows. Needs API :8000, `next start` :3000, and Ollama.
 qa-phase6:
 	cd frontend && node scripts/phase6-qa.mjs
@@ -48,6 +52,14 @@ qa-phase8:
 # Phase 9 storage/retention card. Needs API :8000 and `next start` :3000.
 qa-storage:
 	cd frontend && node scripts/storage-qa.mjs
+
+# Error pages, private robots policy, headers, landmarks, and legal pages.
+qa-readiness:
+	cd frontend && node scripts/readiness-qa.mjs
+
+# Customer-facing API outage, retry, and failed chapter switch. API stays up.
+qa-outage:
+	cd frontend && node scripts/outage-qa.mjs
 
 # 1,000 entities for the Phase 4 performance budget: make seed-wiki EMAIL=you@example.com
 seed-wiki:

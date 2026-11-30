@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type Diagnostics, type StorageReport } from '@/lib/api';
+import { api, isServiceUnavailable, type Diagnostics, type StorageReport } from '@/lib/api';
 import { AppShell } from '@/components/app-shell';
+import { ServiceUnavailable } from '@/components/service-unavailable';
 import { isUnauthorized } from '@/lib/auth-redirect';
 
 function formatBytes(value: number) {
@@ -29,17 +30,20 @@ export default function DiagnosticsPage() {
 	const [storageNote, setStorageNote] = useState('');
 	const [cleaning, setCleaning] = useState(false);
 	const [error, setError] = useState('');
+	const [unavailable, setUnavailable] = useState(false);
 	const [loading, setLoading] = useState(true);
 
 	async function load() {
 		setLoading(true);
 		setError('');
+		setUnavailable(false);
 		try {
 			const [nextReport, nextStorage] = await Promise.all([api.diagnostics(), api.storage()]);
 			setReport(nextReport);
 			setStorage(nextStorage);
 		} catch (cause) {
 			if (isUnauthorized(cause)) return;
+			setUnavailable(isServiceUnavailable(cause));
 			setError(cause instanceof Error ? cause.message.replace(/ \(\d+\)$/, '') : 'Diagnostics could not be loaded.');
 		} finally {
 			setLoading(false);
@@ -68,8 +72,18 @@ export default function DiagnosticsPage() {
 
 	const expired = storage ? storage.expired.stories + storage.expired.chapters + storage.expired.jobs : 0;
 
+	if (!report && error) {
+		return <ServiceUnavailable
+			title={unavailable ? "Stillroom can't reach its server." : "Stillroom couldn't load diagnostics."}
+			description={unavailable
+				? "System health couldn't be checked because the connection to the server failed. This is usually temporary."
+				: error}
+			onRetry={() => void load()}
+		/>;
+	}
+
 	return <AppShell active="diagnostics">
-		<section className="general-settings-page diagnostics-page">
+		<main className="general-settings-page diagnostics-page" id="main-content" tabIndex={-1}>
 			<header className="diagnostics-heading">
 				<div><div className="eyebrow">SYSTEM HEALTH</div><h1>Diagnostics</h1><p>Database, queue, model, backup, and storage signals in one place.</p></div>
 				<button className="quiet-button" onClick={() => void load()} disabled={loading}>{loading ? 'Checking…' : 'Refresh'}</button>
@@ -121,6 +135,6 @@ export default function DiagnosticsPage() {
 					{storageNote && <p role="status" className="diagnostic-note">{storageNote}</p>}
 				</section>}
 			</>}
-		</section>
+		</main>
 	</AppShell>;
 }

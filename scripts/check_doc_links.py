@@ -13,7 +13,12 @@ def main() -> int:
     root = Path(__file__).resolve().parent.parent
     missing: list[tuple[Path, str]] = []
     checked = 0
-    for markdown in sorted(root.glob("Docs/*.md")) + [root / "README.md", root / "AGENTS.md"]:
+    documents = (
+        sorted(root.glob("*.md"))
+        + sorted((root / "Docs").glob("*.md"))
+        + [root / "backend" / "README.md", root / "frontend" / "README.md"]
+    )
+    for markdown in dict.fromkeys(documents):
         if not markdown.exists():
             continue
         for target in LINK.findall(markdown.read_text(encoding="utf-8")):

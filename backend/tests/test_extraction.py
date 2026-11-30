@@ -146,6 +146,55 @@ async def test_incremental_extraction_skips_unchanged_scenes(user_client, monkey
 
 
 @pytest.mark.asyncio
+async def test_configured_section_fields_keep_every_value(user_client, monkeypatch):
+    story, chapter, _entity, _accepted = await _seed(user_client)
+    custom = {
+        "version": 1,
+        "types": [
+            {
+                "key": "character",
+                "label": "Character",
+                "groups": [
+                    {
+                        "key": "personal_description",
+                        "label": "Personal description",
+                        "fields": [{"key": "eye_color", "label": "Eye colour"}],
+                    }
+                ],
+            }
+        ],
+    }
+    saved = await user_client.put(f"/stories/{story['id']}/wiki-format", json=custom)
+    assert saved.status_code == 200, saved.text
+
+    async def fake(system, user, owner_id, **kwargs):
+        user_text = str(user)
+        scene = user_text.split("<scene>\n", 1)[1].split("\n</scene>", 1)[0]
+        return _result(scene)
+
+    monkeypatch.setattr(extraction, "structured_ai_json", fake)
+    async with async_session() as session:
+        row = await session.scalar(select(Chapter).where(Chapter.id == chapter["id"]))
+        assert row is not None
+        stats = await extraction.extract_chapter(session, row, row.story_id)
+        await session.commit()
+    assert stats.facts == 1
+    assert stats.conflicts == 0
+
+    async with async_session() as session:
+        rows = list(
+            await session.scalars(
+                select(EntityFact).where(
+                    EntityFact.status == "accepted",
+                    EntityFact.predicate == "eye_color",
+                )
+            )
+        )
+        assert {fact.value_text for fact in rows} == {"grey", "green"}
+        assert all(fact.supersedes_id is None for fact in rows)
+
+
+@pytest.mark.asyncio
 async def test_changed_scene_is_the_only_one_re_extracted(user_client, monkeypatch):
     _story, chapter, _entity, _accepted = await _seed(user_client)
     calls = 0

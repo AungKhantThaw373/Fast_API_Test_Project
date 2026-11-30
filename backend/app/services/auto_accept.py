@@ -14,7 +14,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.story_models import Story
 from app.models.wiki_models import AutoAcceptRules, Entity, EntityFact
+from app.services.wiki_format import field_keys_by_type, resolve_wiki_format
 
 DEFAULTS = {
     "require_quote": True,
@@ -87,9 +89,13 @@ async def eligible(
 ) -> tuple[list[EntityFact], list[tuple[EntityFact, str]], AutoAcceptRules]:
     """Return (facts that would be accepted, held facts with a reason, rules)."""
     rules = await get_rules(session, story_id)
-    proposed = list(
-        await session.scalars(
-            select(EntityFact)
+    story = await session.get(Story, story_id)
+    field_keys = field_keys_by_type(
+        resolve_wiki_format(story.wiki_format if story is not None else None)
+    )
+    proposed = (
+        await session.execute(
+            select(EntityFact, Entity.entity_type)
             .join(Entity, Entity.id == EntityFact.entity_id)
             .where(
                 Entity.story_id == story_id,
@@ -99,12 +105,12 @@ async def eligible(
             )
             .order_by(EntityFact.created_at.desc())
         )
-    )
+    ).all()
     accepted = await _accepted_by_entity(session, story_id)
     by_chapter: dict[UUID | None, int] = {}
     take: list[EntityFact] = []
     held: list[tuple[EntityFact, str]] = []
-    for fact in proposed:
+    for fact, entity_type in proposed:
         reason = ""
         if rules.require_quote and not fact.quote:
             reason = "No quote in the chapter."
@@ -112,7 +118,7 @@ async def eligible(
             reason = f"Confidence {fact.confidence} is below {rules.min_confidence}."
         elif rules.require_existing_entity and fact.entity_id is None:
             reason = "The entity must already exist."
-        elif rules.block_conflicts:
+        elif rules.block_conflicts and fact.predicate not in field_keys.get(entity_type, set()):
             current = accepted.get(fact.entity_id, {}).get(fact.predicate)
             if current and current != (fact.value_text or "").strip():
                 reason = f"Already recorded as '{current}'."

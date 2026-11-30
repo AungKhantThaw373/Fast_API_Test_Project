@@ -59,6 +59,15 @@ export function ArcPage({ storyId, arcId }: { storyId: string; arcId: string }) 
 	});
 
 	if (arcs.isPending) return <p className="wiki-quiet">Opening the arc…</p>;
+	if (arcs.error) {
+		return (
+			<div className="wiki-empty" role="alert">
+				<h2>The arc could not load.</h2>
+				<p>{arcs.error instanceof Error ? arcs.error.message : "Try again in a moment."}</p>
+				<button className="button button-approve" onClick={() => void arcs.refetch()}>Try again</button>
+			</div>
+		);
+	}
 	if (!arc) {
 		return (
 			<div className="wiki-empty">

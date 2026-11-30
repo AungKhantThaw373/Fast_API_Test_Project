@@ -9,8 +9,10 @@ import {
 	type EntityFact,
 	type EntityRelationship,
 	type WikiEntity,
+	type WikiSectionKey,
 	type WikiThread,
 } from "@/lib/api";
+import { useWikiFormat } from "@/components/wiki/use-wiki";
 
 const TYPE_META: Record<string, { label: string; glyph: string; tone: string }> = {
 	character: { label: "Character", glyph: "◉", tone: "rust" },
@@ -45,6 +47,24 @@ function uniqueChapters(appearances: EntityAppearance[]) {
 	return [...chapters.values()].sort((a, b) => a.chapter_number - b.chapter_number);
 }
 
+function factsFor(facts: EntityFact[], key: string): EntityFact[] {
+	return facts
+		.filter((fact) => fact.predicate === key && fact.status !== "rejected" && fact.status !== "superseded")
+		.sort((a, b) => {
+			if (a.status === "accepted" && b.status !== "accepted") return -1;
+			if (b.status === "accepted" && a.status !== "accepted") return 1;
+			return a.created_at.localeCompare(b.created_at);
+		});
+}
+
+function factValue(fact: EntityFact, names: Map<string, string>): string {
+	if (fact.value_text) return fact.value_text;
+	if (fact.value_number !== null) return String(fact.value_number);
+	if (fact.value_date) return fact.value_date;
+	if (fact.value_entity_id) return names.get(fact.value_entity_id) ?? "Linked entry";
+	return "—";
+}
+
 export function StoryWikiPeek({
 	storyId,
 	entities,
@@ -57,6 +77,7 @@ export function StoryWikiPeek({
 	const [query, setQuery] = useState("");
 	const [type, setType] = useState("all");
 	const [selectedId, setSelectedId] = useState<string | null>(focusEntityId ?? null);
+	const wikiFormat = useWikiFormat(storyId);
 
 	const visible = useMemo(() => entities.filter((entity) => {
 		const matchesType = type === "all" || entity.entity_type === type;
@@ -91,9 +112,29 @@ export function StoryWikiPeek({
 	});
 
 	const selected = detail?.entity ?? entities.find((entity) => entity.id === selectedId) ?? null;
-	const meta = selected ? TYPE_META[selected.entity_type] ?? TYPE_META.other : TYPE_META.other;
-	const selectedFacts = detail?.facts.slice().sort((a, b) => a.predicate.localeCompare(b.predicate)) ?? [];
+	const selectedType = wikiFormat.data?.types.find((item) => item.key === selected?.entity_type);
+	const selectedMeta = TYPE_META[selected?.entity_type ?? "other"] ?? TYPE_META.other;
+	const meta = selectedType ? { ...selectedMeta, label: selectedType.label } : selectedMeta;
+	const sectionOn = (key: WikiSectionKey) => (selectedType ? selectedType.sections[key] : true);
+	const groups = (selectedType?.groups ?? [])
+		.map((group) => ({
+			group,
+			rows: group.fields
+				.map((field) => ({ field, values: detail ? factsFor(detail.facts, field.key) : [] }))
+				.filter((row) => row.values.length > 0),
+		}))
+		.filter((entry) => entry.rows.length > 0);
 	const chapters = detail ? uniqueChapters(detail.appearances) : [];
+	const relations = detail ? [
+		...detail.outgoing.map((relation) => ({ id: relation.id, type: relation.relationship_type, target: names.get(relation.to_entity_id) ?? "Unknown entry", since: relation.since_chapter, direction: "→" })),
+		...detail.incoming.map((relation) => ({ id: relation.id, type: relation.relationship_type, target: names.get(relation.from_entity_id) ?? "Unknown entry", since: null, direction: "←" })),
+	] : [];
+	const typeTabs = wikiFormat.data?.types.map((item) => ({
+		key: item.key,
+		label: item.label,
+		glyph: TYPE_META[item.key]?.glyph ?? TYPE_META.other.glyph,
+		tone: TYPE_META[item.key]?.tone ?? TYPE_META.other.tone,
+	})) ?? Object.entries(TYPE_META).map(([key, item]) => ({ key, ...item }));
 
 	if (selected) {
 		return (
@@ -105,10 +146,10 @@ export function StoryWikiPeek({
 					<header className="wiki-dossier-head">
 						<div className={`wiki-dossier-kicker tone-${meta.tone}`}><span aria-hidden="true">{meta.glyph}</span> {meta.label}<i>·</i>{selected.status}</div>
 						<h2>{selected.name}</h2>
-						{selected.aliases.length > 0 && (
+						{sectionOn("aliases") && selected.aliases.length > 0 && (
 							<p className="wiki-dossier-aka"><span>Also known as</span> {selected.aliases.map((alias) => alias.alias).join(" · ")}</p>
 						)}
-						<p className="wiki-dossier-lead">{selected.summary || "No summary yet. This entry is waiting for someone to write it down."}</p>
+						{sectionOn("summary") && <p className="wiki-dossier-lead">{selected.summary || "No summary yet. This entry is waiting for someone to write it down."}</p>}
 					</header>
 
 					<dl className="wiki-dossier-meta">
@@ -123,33 +164,41 @@ export function StoryWikiPeek({
 
 					{detail && (
 						<>
-							<section className="wiki-dossier-section">
-								<h3>Facts</h3>
-								{selectedFacts.length ? (
+							{groups.map(({ group, rows }) => (
+								<section className="wiki-dossier-section" key={group.key}>
+									<h3>{group.label}</h3>
 									<dl className="wiki-dossier-lines">
-										{selectedFacts.map((fact) => (
-											<div key={fact.id}>
-												<dt>{fact.predicate.replaceAll("_", " ")}</dt>
-												<dd>{fact.value_text ?? fact.value_number ?? fact.value_date ?? (fact.value_entity_id ? names.get(fact.value_entity_id) ?? "Linked entry" : "—")}{fact.status === "proposed" && <em> proposed</em>}</dd>
+										{rows.map(({ field, values }) => (
+											<div key={field.key}>
+												<dt>{field.label}</dt>
+												<dd>
+													<ul className="wiki-dossier-values">
+														{values.map((fact) => (
+															<li key={fact.id}>
+																{factValue(fact, names)}
+																{fact.status === "proposed" && <em> proposed</em>}
+															</li>
+														))}
+													</ul>
+												</dd>
 											</div>
 										))}
 									</dl>
-								) : <p className="wiki-dossier-note">No facts recorded yet.</p>}
-							</section>
+								</section>
+							))}
 
-							<section className="wiki-dossier-section">
-								<h3>Relationships</h3>
-								{detail.outgoing.length + detail.incoming.length ? (
-									<ul className="wiki-dossier-lines wiki-dossier-relations">
-										{detail.outgoing.map((relation) => (
-											<li key={relation.id}><b>{relation.relationship_type.replaceAll("_", " ")}</b><span>{names.get(relation.to_entity_id) ?? "Unknown entry"}</span>{relation.since_chapter ? <em>since ch. {relation.since_chapter}</em> : null}</li>
-										))}
-										{detail.incoming.map((relation) => (
-											<li key={relation.id}><b>{relation.relationship_type.replaceAll("_", " ")}</b><span>{names.get(relation.from_entity_id) ?? "Unknown entry"}</span><em>incoming</em></li>
-										))}
-									</ul>
-								) : <p className="wiki-dossier-note">No relationships drawn yet.</p>}
-							</section>
+							{sectionOn("relationships") && (
+								<section className="wiki-dossier-section">
+									<h3>Relationships</h3>
+									{relations.length ? (
+										<ul className="wiki-dossier-lines wiki-dossier-relations">
+											{relations.map((relation) => (
+												<li key={relation.id}><b>{relation.type.replaceAll("_", " ")}</b><span>{relation.direction} {relation.target}</span>{relation.since ? <em>since ch. {relation.since}</em> : null}</li>
+											))}
+										</ul>
+									) : <p className="wiki-dossier-note">No relationships drawn yet.</p>}
+								</section>
+							)}
 
 							<section className="wiki-dossier-section">
 								<h3>Appearances</h3>
@@ -162,16 +211,18 @@ export function StoryWikiPeek({
 								) : <p className="wiki-dossier-note">Not seen in a chapter yet.</p>}
 							</section>
 
-							<section className="wiki-dossier-section">
-								<h3>Threads</h3>
-								{detail.threads.length ? (
-									<ul className="wiki-dossier-threads">
-										{detail.threads.map((thread) => (
-											<li key={thread.id}><b>{thread.title}</b><span>{thread.description}</span><em>{thread.state}</em></li>
-										))}
-									</ul>
-								) : <p className="wiki-dossier-note">No open promises attached.</p>}
-							</section>
+							{sectionOn("threads") && (
+								<section className="wiki-dossier-section">
+									<h3>Threads</h3>
+									{detail.threads.length ? (
+										<ul className="wiki-dossier-threads">
+											{detail.threads.map((thread) => (
+												<li key={thread.id}><b>{thread.title}</b><span>{thread.description}</span><em>{thread.state}</em></li>
+											))}
+										</ul>
+									) : <p className="wiki-dossier-note">No open promises attached.</p>}
+								</section>
+							)}
 						</>
 					)}
 				</article>
@@ -188,7 +239,7 @@ export function StoryWikiPeek({
 			</div>
 			<div className="wiki-peek-types" role="tablist" aria-label="Entry types">
 				<button className={type === "all" ? "active" : ""} onClick={() => setType("all")}>All</button>
-				{Object.entries(TYPE_META).map(([id, entry]) => <button key={id} className={type === id ? "active" : ""} onClick={() => setType(id)}>{entry.glyph} {entry.label}</button>)}
+				{typeTabs.map((entry) => <button key={entry.key} className={type === entry.key ? "active" : ""} onClick={() => setType(entry.key)}>{entry.glyph} {entry.label}</button>)}
 			</div>
 			{visible.length === 0 ? (
 				<div className="wiki-peek-empty"><span aria-hidden="true">✳</span><strong>{entities.length ? "No one by that name." : "The cast is still offstage."}</strong><p>{entities.length ? "Try another search, or lift the type filter." : "Select a name in the paper, capture what the story knows, then accept it into canon."}</p></div>
@@ -196,12 +247,15 @@ export function StoryWikiPeek({
 				<div className="wiki-peek-list">
 					{visible.slice(0, 60).map((entity) => {
 						const entry = TYPE_META[entity.entity_type] ?? TYPE_META.other;
+						const configured = wikiFormat.data?.types.find((item) => item.key === entity.entity_type);
+						const label = configured?.label ?? entry.label;
+						const showAliases = configured ? configured.sections.aliases : true;
 						return (
 							<button className={`wiki-peek-row tone-${entry.tone}`} key={entity.id} onClick={() => setSelectedId(entity.id)}>
 								<span className="wiki-peek-glyph" aria-hidden="true">{entry.glyph}</span>
 								<span className="wiki-peek-copy">
 									<span className="wiki-peek-name">{entity.name}</span>
-									<small>{entry.label}{entity.aliases.length ? ` · ${entity.aliases.slice(0, 2).map((alias) => alias.alias).join(", ")}` : ""}</small>
+									<small>{label}{showAliases && entity.aliases.length ? ` · ${entity.aliases.slice(0, 2).map((alias) => alias.alias).join(", ")}` : ""}</small>
 								</span>
 								<span className="wiki-peek-chevron" aria-hidden="true">›</span>
 							</button>

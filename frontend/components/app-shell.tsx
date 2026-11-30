@@ -7,14 +7,30 @@ import { ThemeToggle } from '@/components/theme-toggle';
 
 type AppSection = 'library' | 'wiki' | 'settings' | 'diagnostics';
 
-const NAV: { id: AppSection; href: string; label: string; number: string }[] = [
-	{ id: 'library', href: '/dashboard', label: 'Library', number: '01' },
-	{ id: 'wiki', href: '/wiki', label: 'Wiki', number: '02' },
-	{ id: 'settings', href: '/settings', label: 'Settings', number: '03' },
-	{ id: 'diagnostics', href: '/diagnostics', label: 'Diagnostics', number: '04' },
+const NAV: { id: AppSection; href: string; label: string }[] = [
+	{ id: 'library', href: '/dashboard', label: 'Library' },
+	{ id: 'wiki', href: '/wiki', label: 'Wiki' },
+	{ id: 'settings', href: '/settings', label: 'Settings' },
+	{ id: 'diagnostics', href: '/diagnostics', label: 'Diagnostics' },
 ];
 
-export function AppShell({ active, user, children }: { active: AppSection; user?: string | null; children: React.ReactNode }) {
+export function AppShell({
+	active,
+	user,
+	showBottomNav = true,
+	rail,
+	aside,
+	lockPage = false,
+	children,
+}: {
+	active: AppSection;
+	user?: string | null;
+	showBottomNav?: boolean;
+	rail?: React.ReactNode;
+	aside?: React.ReactNode;
+	lockPage?: boolean;
+	children: React.ReactNode;
+}) {
 	const router = useRouter();
 	const initial = (user?.trim()?.[0] ?? 's').toUpperCase();
 
@@ -23,7 +39,8 @@ export function AppShell({ active, user, children }: { active: AppSection; user?
 	}
 
 	return (
-		<div className="app-frame">
+		<div className={`app-frame${lockPage ? " app-frame-locked" : ""}${aside ? " app-frame-with-aside" : ""}`}>
+			<a className="skip-link" href="#main-content">Skip to content</a>
 			<aside className="app-rail" aria-label="Workspace">
 				<Link className="app-rail-brand" href="/dashboard">
 					<span className="app-rail-mark" aria-hidden="true">s</span>
@@ -33,11 +50,11 @@ export function AppShell({ active, user, children }: { active: AppSection; user?
 				<nav className="app-rail-nav">
 					{NAV.map((item) => (
 						<Link key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>
-							<span className="app-rail-number">{item.number}</span>
-							<span>{item.label}</span>
+							{item.label}
 						</Link>
 					))}
 				</nav>
+				{rail && <div className="app-rail-story">{rail}</div>}
 				<div className="app-rail-foot">
 					<div className="app-rail-user">
 						<span className="app-avatar" aria-hidden="true">{initial}</span>
@@ -56,11 +73,14 @@ export function AppShell({ active, user, children }: { active: AppSection; user?
 				</header>
 				{children}
 			</div>
-			<nav className="app-bottom-nav" aria-label="Workspace">
-				{NAV.map((item) => (
-					<Link key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.label}</Link>
-				))}
-			</nav>
+			{aside && <aside className="app-aside">{aside}</aside>}
+			{showBottomNav && (
+				<nav className="app-bottom-nav" aria-label="Workspace, compact">
+					{NAV.map((item) => (
+						<Link key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.label}</Link>
+					))}
+				</nav>
+			)}
 		</div>
 	);
 }
